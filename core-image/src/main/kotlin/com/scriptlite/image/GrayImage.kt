@@ -4,7 +4,10 @@ import android.graphics.Bitmap
 
 /**
  * 8-bit BT.601 亮度图（0..255）。
- * 只负责像素访问，不依赖 Bitmap；由 [GrayImages.fromBitmap] 从截图区域转换而来。
+ * 只负责像素访问，不依赖 Bitmap；由 [GrayImages.fromBitmap] 或 [PixelBuffer.toGrayImage] 转换而来。
+ *
+ * 布局：单通道 8-bit、紧凑行存储（行步长 = [width]，每行 [width] 个元素，无行尾 padding）；
+ * [pixels] 长度为 `width * height`，下标 `y * width + x`。
  */
 class GrayImage(
     val width: Int,
@@ -27,6 +30,9 @@ class GrayImage(
         return GrayImage(w, h, out)
     }
 }
+
+/** BT.601 亮度定点近似 (77,150,29)/256，四舍五入；[GrayImages.fromBitmap] 与 [PixelBuffer.toGrayImage] 共用。 */
+internal fun rgbToLuma(r: Int, g: Int, b: Int): Int = (77 * r + 150 * g + 29 * b + 128) shr 8
 
 object GrayImages {
     /** 将 Bitmap 的 region=[x0,y0,x1,y1] 转为灰度图；region 为空时转换整图。 */
@@ -51,7 +57,7 @@ object GrayImages {
                 val g = (c shr 8) and 0xFF
                 val b = c and 0xFF
                 // BT.601: 0.299R + 0.587G + 0.114B，定点近似 (77,150,29)/256
-                out[base + x] = (77 * r + 150 * g + 29 * b + 128) shr 8
+                out[base + x] = rgbToLuma(r, g, b)
             }
         }
         return GrayImage(w, h, out)

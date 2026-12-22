@@ -37,3 +37,9 @@ include(":spikes:t20-demo")
 
 // T21 screenshot cache & frequency acceptance demo (verification-only, not a dependency of :app).
 include(":spikes:t21-demo")
+
+// T22 pixel buffer & image conversion acceptance demo (verification-only, not a dependency of :app).
+include(":spikes:t22-demo")
+
+// T23 findColor region/threshold acceptance demo (verification-only, not a dependency of :app).
+include(":spikes:t23-demo")

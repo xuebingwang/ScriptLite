@@ -1,6 +1,6 @@
 # ScriptLite
 
-ScriptLite Android MVP 的工程骨架（v0.4 T01）、两项前置 Spike 结论落地、“无障碍 + 找图 + 脚本执行”最小集成门槛验证，以及 M1 任务 T02（权限与隐私说明骨架）/ T03（基础页面框架）/ T10（正式 AccessibilityService 注册、配置与异常路径）/ T20（`takeScreenshot()` 正式封装与失败处理）/ T21（截图缓存与频率限制），均已真机验收 ALL PASS。当前按已确认的 M1 计划推进，下一步 T22（图像转换与像素访问层，待用户确认后开始）。
+ScriptLite Android MVP 的工程骨架（v0.4 T01）、两项前置 Spike 结论落地、“无障碍 + 找图 + 脚本执行”最小集成门槛验证，以及 M1 任务 T02（权限与隐私说明骨架）/ T03（基础页面框架）/ T10（正式 AccessibilityService 注册、配置与异常路径）/ T20（`takeScreenshot()` 正式封装与失败处理）/ T21（截图缓存与频率限制）/ T22（图像转换与像素访问层）/ T23（`findColor()` 区域+阈值），均已真机验收 ALL PASS。当前按已确认的 M1 计划推进，下一步等用户确认进入 T25（`findImage()` 产品接入）或 T27（图色性能与区域约束）。
 
 1. **Spike 1**：`quickjs-kt 1.1.4` 真机集成验证 → [`SPIKE-quickjs-result.md`](SPIKE-quickjs-result.md)
 2. **Spike 2**：自实现 NCC / SAD 真机基准与阈值标定 → [`SPIKE-template-matching-result.md`](SPIKE-template-matching-result.md)
@@ -10,7 +10,9 @@ ScriptLite Android MVP 的工程骨架（v0.4 T01）、两项前置 Spike 结论
 6. **T10（M1）**：正式 `AccessibilityService` 配置（description、窗口事件、100ms 系统节流、读取内容/手势/截图能力）、连接时配置校验、事件策略（默认全应用/可选包名白名单/日志节流不丢事件）、状态/错误码/日志可观测与断连/重连/关闭路径（验收证据见 [`docs/evidence/T10-真机验收.txt`](docs/evidence/T10-真机验收.txt) 与 [`docs/evidence/T10-manifest-check.txt`](docs/evidence/T10-manifest-check.txt)）
 7. **T20（M1）**：正式异步截图接口 `ScreenshotProvider`（主线程回调、总超时、350ms 串行节流、连续失败 3 次冷却 4s、等待中断连立即失败、统一复用 T10 错误码/状态/日志）、同步兼容包装 `AccessibilityScreenshot.capture()`、验收 demo `:spikes:t20-demo` 与 `verify_t20.py`（真机验收 `RESULT: ALL PASS`；证据见 [`docs/evidence/T20-真机验收.txt`](docs/evidence/T20-真机验收.txt)、[`docs/evidence/T20-manifest-check.txt`](docs/evidence/T20-manifest-check.txt)、`docs/evidence/T20-states/` 与 `docs/evidence/T20-*.png`，验收说明见 [`spikes/t20-demo/README.md`](spikes/t20-demo/README.md)）
 8. **T21（M1）**：截图缓存与频率限制 `ScreenshotCache`（TTL 默认 400ms、容量 1..8、`forceRefresh`、并发请求合并、显式 `invalidate(reason)`、断连/重连清空、失败回退 stale fallback、Bitmap 借用与延迟回收、可观测快照与日志；统一经 T20 节流与熔断，不另设限频）、验收 demo `:spikes:t21-demo` 与 `verify_t21.py`（真机验收 `RESULT: ALL PASS`；证据见 [`docs/evidence/T21-真机验收.txt`](docs/evidence/T21-真机验收.txt)、[`docs/evidence/T21-manifest-check.txt`](docs/evidence/T21-manifest-check.txt)、`docs/evidence/T21-states/` 与 `docs/evidence/T21-*.png`，验收说明见 [`spikes/t21-demo/README.md`](spikes/t21-demo/README.md)）
-9. **后续任务清单**：[`docs/下一里程碑任务清单.md`](docs/下一里程碑任务清单.md)（已确认执行 M1；每项任务状态与验收证据在该文件维护）
+9. **T22（M1）**：图像转换与像素访问层 `PixelBuffer` / `Rgba` / `PixelBufferCache`（ARGB_8888 4 通道布局、stride 行步长、单像素/区域读取与边界校验、Bitmap↔PixelBuffer↔GrayImage 转换、拷贝/借用/释放所有权语义、按 T21 `frame.generation` 复用避免重复全量拷贝、`TemplateMatcher` PixelBuffer 重载）、验收 demo `:spikes:t22-demo` 与 `verify_t22.py`（真机验收 `RESULT: ALL PASS`；证据见 [`docs/evidence/T22-真机验收.txt`](docs/evidence/T22-真机验收.txt)、[`docs/evidence/T22-manifest-check.txt`](docs/evidence/T22-manifest-check.txt)、`docs/evidence/T22-states/` 与 `docs/evidence/T22-*.png`，验收说明见 [`spikes/t22-demo/README.md`](spikes/t22-demo/README.md)）
+10. **T23（M1）**：找色 `ColorMatcher`（`findColor` 区域+阈值：每通道容差/欧氏距离/相似度百分比三种阈值语义、region 必填自动裁剪、源图绝对坐标、找不到返回 `null`、`findAllColors` 多结果与上限、`ColorSearchStats` 耗时/扫描像素数/命中数/失败原因、直接扫描 `PixelBuffer` 不复制整图并跳过行尾 padding、复用 `PixelBufferCache`）、验收 demo `:spikes:t23-demo` 与 `verify_t23.py`（真机验收 `RESULT: ALL PASS`；证据见 [`docs/evidence/T23-真机验收.txt`](docs/evidence/T23-真机验收.txt)、[`docs/evidence/T23-manifest-check.txt`](docs/evidence/T23-manifest-check.txt)、`docs/evidence/T23-states/` 与 `docs/evidence/T23-*.png`，验收说明见 [`spikes/t23-demo/README.md`](spikes/t23-demo/README.md)）
+11. **后续任务清单**：[`docs/下一里程碑任务清单.md`](docs/下一里程碑任务清单.md)（已确认执行 M1；每项任务状态与验收证据在该文件维护）
 
 需求、技术方案与验证步骤原文在 `docs/`。
 
@@ -25,6 +27,8 @@ ScriptLite Android MVP 的工程骨架（v0.4 T01）、两项前置 Spike 结论
 | T10 无障碍服务 | 真机 **PASS**（HONOR PPG-AN00 / Android 17 API 37）：配置校验 `eventTypes=0x820` / `capabilities=0xa1`（含 canTakeScreenshot）/ `notificationTimeout=100ms`；默认事件策略/包名白名单/1s 日志节流不丢事件；未连接、配置缺失/不完整、系统解绑自动重连、用户关闭保持断开、重新开启恢复、截图不回退（1264×2800）全部通过；状态/错误码/日志见 `AccessibilityServiceSnapshot` 与 `docs/evidence/T10-states/` |
 | T20 截图封装 | 真机 **PASS**（HONOR PPG-AN00 / Android 17 API 37，`RESULT: ALL PASS`）：异步成功截图 `1264x2800`（68ms）、连续两次请求节流（51ms / 415ms，无平台限频 `errorCode=3`）、未连接（异步 + 同步兼容）、配置无效（缺 `canTakeScreenshot`）、700ms 超时（实际 701ms）、等待回调期间服务断开（60s 请求 12459ms 内立即 `NOT_CONNECTED`）、断连后截图、`SecurityException` 系统拒绝、`onFailure(6)` 连续 3 次失败后冷却 4s 拒绝且到期可探测、恢复后截图成功 `1264x2800`（56ms）全部通过；证据见 `docs/evidence/T20-真机验收.txt`、`docs/evidence/T20-states/`、`docs/evidence/T20-*.png` |
 | T21 截图缓存 | 真机 **PASS**（HONOR PPG-AN00 / Android 17 API 37，`RESULT: ALL PASS`）：缓存命中不触发系统截图（`HIT`，age=3ms，elapsed=4ms，`serviceCalls` 仅 +1）、TTL 400ms 过期后重新截图（gen 2→3，`expiredCount+1`，旧帧回收）、显式 `invalidate("manual")` 立即清空回收、并发 3 次 `forceRefresh` 合并为 1 次系统截图、连续两次强制刷新经 350ms 节流排队（44ms / 360ms，无 `errorCode=3`）、容量 2 淘汰与缩容回收、`onFailure(6)` 失败回退旧帧（`STALE_FALLBACK`）、连续 3 次失败后冷却期拒绝（不调用系统）及冷却恢复、断连后缓存清空且 `NOT_CONNECTED` 不回退旧帧全部通过；证据见 `docs/evidence/T21-真机验收.txt`、`docs/evidence/T21-states/`、`docs/evidence/T21-*.png` |
+| T22 像素访问层 | 真机 **PASS**（HONOR PPG-AN00 / Android 17 API 37，`RESULT: ALL PASS`）：图像自检 7/7（Rgba↔ARGB、Bitmap↔PixelBuffer 尺寸/4 通道/alpha/半透明、拷贝 vs 借用/stride 行步长、区域边界、灰度整图与区域同 `GrayImages.fromBitmap` 一致、`TemplateMatcher` PixelBuffer 重载、`PixelBufferCache` 复用/换代/失效）；真实 1264x2800 缓存帧流程 17/17（同 generation 复用不重复拷贝，copy=2/reuse=2/release=2，首帧全量拷贝 108ms、复用 2187ns、单像素约 1008.7ns/次，整帧灰度 63ms；T21 回收旧帧 Bitmap 后 PixelBuffer 仍可读无悬空；`pixelCache.invalidate()` 释放后访问抛 `IllegalStateException`）；证据见 `docs/evidence/T22-真机验收.txt`、`docs/evidence/T22-states/`、`docs/evidence/T22-*.png` |
+| T23 找色 | 真机 **PASS**（HONOR PPG-AN00 / Android 17 API 37，`RESULT: ALL PASS`）：图像自检 11/11（精确命中/绝对坐标/首命中提前结束、找不到 `null` 与区域外不命中/空与越界 region 异常、每通道容差 ±10 边界、欧氏距离与相似度百分比边界、alpha 忽略与亮度 ±10/±11、stride=7 padding 不扫描与 region 裁剪、多结果行优先与 `maxResults`、`PixelBufferCache` 复用/释放、参数校验失败原因可观测、500x500 全扫描每通道 29.29ms/欧氏 18.34ms/相似度 0.91ms 均 < 100ms）；真实 1264x2800 缓存帧流程 12/12（一次全量拷贝 109ms、同 generation 复用 5 次 copyCount 仍 1、复用 874.8ns；色块 240x140 首命中 (140,312) score=1.0、scanned=32081、elapsed=0.143ms；色块外 region 返回 null；色块内 `findAllColors` 33,600 像素 13.718ms；越界 region 裁剪与 stride 正确；真实帧 500x500 扫描 0.85ms；收尾 Bitmap 回收、buffer 释放无泄漏）；证据见 `docs/evidence/T23-真机验收.txt`、`docs/evidence/T23-states/`、`docs/evidence/T23-*.png` |
 
 原始真机数据已归档：
 
@@ -40,7 +44,7 @@ ScriptLite Android MVP 的工程骨架（v0.4 T01）、两项前置 Spike 结论
 ScriptLite/
 ├── app/                          # 产品入口：com.scriptlite.app（T01 骨架 + T02 隐私说明 + T03 四页导航框架）
 ├── core-a11y/                    # T10 正式无障碍服务配置/状态/事件策略/异常路径 + T20 正式截图封装 + T21 截图缓存
-├── core-image/                   # 正式图像模块：GrayImage + 自实现 NCC/SAD（默认 NCC + 0.90）
+├── core-image/                   # 正式图像模块：PixelBuffer/Rgba 像素访问层 + ColorMatcher 找色 + GrayImage + 自实现 NCC/SAD（默认 NCC + 0.90）
 ├── core-script/                  # 正式脚本模块：quickjs-kt 1.1.4 封装 + 类型化异常
 ├── feature-editor/               # 编辑器 UI 模块骨架（空实现，待 T60+）
 ├── spikes/
@@ -50,6 +54,8 @@ ScriptLite/
 │   ├── t10-demo/                 # T10 真机验收 demo + verify_t10.py（仅验证用，不依赖 app）
 │   ├── t20-demo/                 # T20 截图封装真机验收 demo + verify_t20.py + check_manifest.sh（仅验证用，不依赖 app）
 │   ├── t21-demo/                 # T21 截图缓存真机验收 demo + verify_t21.py + check_manifest.sh（仅验证用，不依赖 app）
+│   ├── t22-demo/                 # T22 图像转换与像素访问层真机验收 demo + verify_t22.py + check_manifest.sh（仅验证用，不依赖 app）
+│   ├── t23-demo/                 # T23 findColor() 区域+阈值真机验收 demo + verify_t23.py + check_manifest.sh（仅验证用，不依赖 app）
 ├── docs/                         # 需求、技术方案、WBS、验证文档、下一里程碑任务清单、evidence/ 真机验收证据
 ├── SPIKE-quickjs-result.md
 ├── SPIKE-template-matching-result.md
@@ -68,6 +74,8 @@ ScriptLite/
 - `:spikes:t10-demo → core-a11y`（仅 T10 真机验收用，不被 `app` 依赖；不申请任何 uses-permission）
 - `:spikes:t20-demo → core-a11y`（仅 T20 真机验收用，不被 `app` 依赖；不申请任何 uses-permission）
 - `:spikes:t21-demo → core-a11y`（仅 T21 真机验收用，不被 `app` 依赖；不申请任何 uses-permission）
+- `:spikes:t22-demo → core-image、core-a11y`（仅 T22 真机验收用，不被 `app` 依赖；不申请任何 uses-permission）
+- `:spikes:t23-demo → core-image、core-a11y`（仅 T23 真机验收用，不被 `app` 依赖；不申请任何 uses-permission）
 - `:spikes:quickjs-demo`、`:spikes:template-demo` **不被 `app` 依赖**，Spike 代码未进入产品模块
 - 产品代码包名 `com.scriptlite.app`；`minSdk 30`、`targetSdk 34`、`compileSdk 35`
 
@@ -76,7 +84,7 @@ ScriptLite/
 - `app/src/main/AndroidManifest.xml` 只声明：
   - `android.permission.SYSTEM_ALERT_WINDOW`
   - 无障碍服务 `com.scriptlite.a11y.ScriptAccessibilityService`（`BIND_ACCESSIBILITY_SERVICE` 权限保护，`exported=false`）
-- **不声明 `INTERNET`**；两个 Spike demo、e2e-demo、t10-demo、t20-demo 与 t21-demo 的 Manifest 同样不声明 `INTERNET`（e2e-demo、t10-demo、t20-demo 与 t21-demo 不申请任何 `uses-permission`）
+- **不声明 `INTERNET`**；两个 Spike demo、e2e-demo、t10-demo、t20-demo、t21-demo、t22-demo 与 t23-demo 的 Manifest 同样不声明 `INTERNET`（e2e-demo、t10-demo、t20-demo、t21-demo、t22-demo 与 t23-demo 不申请任何 `uses-permission`）
 - 可用如下命令核对 merged manifest / APK 权限：
 
 ```bash
@@ -151,6 +159,69 @@ val match = TemplateMatcher.findImage(
 - 算法实现来自 Spike 2 验证过的「由粗到精金字塔 + 最细层全像素精确校验」，未引入 OpenCV。
 - 纯色/平坦模板（NCC 方差为 0）返回 `null`；模板大于搜索区域返回 `null`；非法 threshold 或空 region 抛 `IllegalArgumentException`。
 - 预计算模板金字塔由 `prepare()` 完成，不计入单次查找。
+
+### core-image：PixelBuffer / RGBA 像素访问层（T22）
+
+```kotlin
+// 拷贝语义：一次 getPixels 复制到自有 IntArray，不持有 Bitmap（源 Bitmap 之后 recycle 不影响）
+val pixels: PixelBuffer = PixelBuffer.fromBitmap(screenshotBitmap, Rect(0, 0, 1080, 1200))
+val argb: Int = pixels.argbAt(x, y)   // 0xAARRGGBB，越界抛 IndexOutOfBoundsException
+val rgb: Int = pixels.rgbAt(x, y)     // 0xRRGGBB
+val rgba: Rgba = pixels.rgbaAt(x, y)  // r/g/b/a 各 0..255
+val gray: GrayImage = pixels.toGrayImage(Rect(100, 200, 300, 400)) // 只转换区域，与 GrayImages.fromBitmap 一致
+val crop: PixelBuffer = pixels.crop(Rect(100, 200, 300, 400))      // 自有副本
+pixels.release()                      // 幂等；之后访问/转换抛 IllegalStateException
+
+// 零拷贝借用：引用调用方 IntArray（调用方保证使用期间不被修改），release() 不改原数组
+val wrapped = PixelBuffer.wrap(width, height, existingIntArray, stride = width)
+
+// T21 缓存帧 → 像素层：按 frame.generation 复用，同一帧只全量拷贝一次
+ScreenshotCache.get(forceRefresh = false) { result ->
+    if (result is ScreenshotCacheResult.Frame) {
+        val frame = result.frame
+        val pixels = pixelCache.acquire(frame.generation, frame.bitmap) // 同 generation 直接复用
+        // 同帧内多次读取/找色/找图不再拷贝；跨帧长期持有请用 pixels.copy()
+    }
+}
+```
+
+- 布局：`PixelBuffer` 为 ARGB_8888（`0xAARRGGBB`，A/R/G/B 各 8 位，4 通道/4 字节），`stride` 以**像素**为单位（`stride >= width`，支持行尾 padding，下标 `y * stride + x`）；`GrayImage` 为单通道 8-bit 紧凑布局（步长 = width）。
+- 边界：单像素越界抛 `IndexOutOfBoundsException`；`getPixels` 严格边界（越界/容量不足/`destStride < width` 抛 `IllegalArgumentException`）；`clipRegion`/`crop`/`toGrayImage`/`toBitmap` 的 region 自动裁剪到图像边界，空或完全越界抛 `IllegalArgumentException`。
+- 所有权：`fromBitmap/fromPixels/crop/fromGray/copy` 为拷贝语义（`isOwned=true`）；`wrap` 为借用语义（`isOwned=false`）；任何 `PixelBuffer` 不持有也不 recycle Bitmap；`toBitmap()` 返回的新 Bitmap 由调用方 `recycle()`；`release()` 后拒绝访问；`PixelBufferCache` 在换代/失效时自动释放旧 buffer。
+- 模板匹配：`TemplateMatcher.prepare(PixelBuffer)` 与 `TemplateMatcher.findImage(prepared, source: PixelBuffer, region, ...)` 重载只把 region 转灰度，坐标/分数语义与 Bitmap 重载一致（T25 接入用）。
+
+### core-image：找色 `ColorMatcher`（T23）
+
+```kotlin
+// 默认：每通道容差 threshold=10；region 必填并自动裁剪到图像边界；返回源图绝对坐标
+val stats = ColorSearchStats()
+val hit: MatchPoint? = ColorMatcher.findColor(
+    buffer = pixels,              // T22 PixelBuffer（直接读内部数组，不复制整图、跳过行尾 padding）
+    color = 0x7A1FA2,             // 仅比较 RGB，alpha 忽略
+    region = Rect(60, 232, 460, 532),
+    threshold = 10,               // 每通道 |ΔR|,|ΔG|,|ΔB| <= threshold（0..255，边界包含）
+    stats = stats,                // elapsedMs / scannedPixels / hitCount / searchedRegion / parameterError
+)
+// 未找到返回 null；命中 hit.x/hit.y 为源 PixelBuffer 绝对坐标，hit.score ∈ [0,1]（1 为完全相同）
+
+// 其他阈值语义（切换算法时显式传对应量纲的 threshold）
+val euclid = ColorMatcher.findColor(
+    pixels, 0x7A1FA2, region,
+    ColorMatchConfig(ColorMatchAlgorithm.EUCLIDEAN_DISTANCE, 30.0), // RGB 欧氏距离 <= 30（0..441.673）
+)
+val similar = ColorMatcher.findColor(
+    pixels, 0x7A1FA2, region,
+    ColorMatchConfig(ColorMatchAlgorithm.SIMILARITY_PERCENT, 90.0), // 相似度 >= 90%（0..100，100 仅精确）
+)
+
+// 多结果扩展：行优先返回全部命中；maxResults 默认 1000，0 表示不限制
+val all: List<MatchPoint> = ColorMatcher.findAllColors(pixels, 0x7A1FA2, region, threshold = 0, maxResults = 100)
+```
+
+- 阈值语义：`CHANNEL_TOLERANCE`（默认）每通道容差 `<= threshold`；`EUCLIDEAN_DISTANCE` RGB 欧氏距离 `<= threshold`；`SIMILARITY_PERCENT` 相似度百分比 `>= threshold`；均边界包含，`threshold` 越界/NaN/Infinity 抛 `IllegalArgumentException`。
+- 坐标/返回：扫描顺序行优先（从上到下、每行从左到右）；`findColor` 返回首个命中，未找到返回 `null`；`findAllColors` 未找到返回空列表；`x/y` 为源图绝对坐标。
+- 区域/边界：`region` 为空或完全越界抛 `IllegalArgumentException`；已释放 `PixelBuffer` 抛 `IllegalStateException`；`stats.parameterError` 与异常消息一致，便于日志记录。
+- 复用/性能：与 T21/T22 配合时同一缓存帧经 `PixelBufferCache` 只做一次全量拷贝；`matches` / `similarityScore` 供 T24 偏移点校验与 T27 日志复用。
 
 ### core-script：quickjs-kt 封装
 
@@ -267,6 +338,34 @@ python3 spikes/t21-demo/verify_t21.py 2>&1 | tee docs/evidence/T21-真机验收.
 
 - 真机关键结果：缓存命中不触发系统截图（`HIT`，gen=1，age=3ms，elapsed=4ms，`serviceCalls` 仅 +1）；TTL 过期后重新截图（gen 2→3，`expiredCount+1`，旧帧回收）；显式 `invalidate("manual")` 立即清空回收且不调用系统；并发 3 次 `forceRefresh` 合并为 1 次系统截图（`burst_2/3=COALESCED`，`coalescedCount+2`）；连续两次强制刷新经 T20 节流排队（44ms / 360ms，无 `errorCode=3`）；`capacity=2` 保留 2 帧并淘汰最旧帧，缩容 2→1 立即淘汰回收；`onFailure(6)` 失败回退旧帧（`STALE_FALLBACK`、`stale=true`、`refreshPlatformErrorCode=6`），关闭失败后恢复成功；无旧帧时连续 3 次失败进入 4s 冷却，第 4 次被 T20 直接拒绝（`SCREENSHOT_FAILED`，`platformErrorCode=None`，不调用系统），冷却到期后恢复成功；断连后缓存立即清空（`reason=service_disconnected:UNBOUND`，`recycledCount+1`），断连后获取返回 `NOT_CONNECTED` 且不回退旧帧；脚本结束已关闭全部 T21 测试服务（设备无残留启用服务）。
 
+## T22：图像转换与像素访问层（真机验收 PASS）
+
+- 实现：`core-image` 新增 `PixelBuffer`（`fromBitmap/fromPixels/wrap/copy/fromGray/crop/toBitmap/toGrayImage/getPixels/argbAt/rgbAt/alphaAt/.../release`）、`Rgba`、`PixelBufferCache`；`GrayImages.fromBitmap` 与 `PixelBuffer.toGrayImage` 共用 BT.601 `rgbToLuma`，灰度逐像素一致；`TemplateMatcher` 新增 PixelBuffer 重载（供 T23/T25）。
+- 接口边界：`ScreenshotCache` 返回的 `frame.bitmap` 仍是 T21 管理的只读借用；`PixelBufferCache.acquire(frame.generation, frame.bitmap)` 在同一 generation 内复用同一 `PixelBuffer`（同一帧只做一次全量 `getPixels` 拷贝），T21 回收旧帧 Bitmap 后 PixelBuffer 仍可读（无悬空）；`pixelCache.invalidate()` 释放旧 buffer，释放后访问抛 `IllegalStateException`。
+- 验收 demo：`:spikes:t22-demo`（`T22Service` + `T22Activity`，依赖 `core-image`/`core-a11y`，0 权限、无 `INTERNET`）；操作与预期见 [`spikes/t22-demo/README.md`](spikes/t22-demo/README.md)；Manifest 证据见 [`docs/evidence/T22-manifest-check.txt`](docs/evidence/T22-manifest-check.txt)。真机验收已于 2026-12-22 在 HONOR PPG-AN00 / Android 17 API 37 上完成（`RESULT: ALL PASS`），证据见 [`docs/evidence/T22-真机验收.txt`](docs/evidence/T22-真机验收.txt)、`docs/evidence/T22-states/*.json` 与 `docs/evidence/T22-*.png`：
+
+```bash
+JAVA_HOME=/home/laoban/Downloads/jdk21 ./gradlew assembleDebug
+adb install -r spikes/t22-demo/build/outputs/apk/debug/t22-demo-debug.apk
+python3 spikes/t22-demo/verify_t22.py 2>&1 | tee docs/evidence/T22-真机验收.txt
+```
+
+- 真机关键结果：图像自检 7/7 PASS（Rgba↔ARGB 往返与越界；3x2 含半透明/全透明 Bitmap↔PixelBuffer 尺寸/4 通道/alpha 逐像素一致、源 Bitmap 回收后仍可读、`release()` 后抛 `IllegalStateException`；`fromPixels` 拷贝 vs `wrap` 借用、stride=5 行尾 padding、`getPixels` offset/stride、`crop`、stride>width 灰度、`toBitmap`；`clipRegion`/`crop` 左上/右下越界与空/完全越界异常、单像素越界异常；64x48 整图 3072 像素与 region 33x25 灰度同 `GrayImages.fromBitmap` 一致、`GrayImage↔PixelBuffer` 往返一致；模板匹配 PixelBuffer 重载命中 `(20,12)` score=1.0 与 Bitmap 一致；`PixelBufferCache` 复用/换代/失效）；真实 1264x2800 缓存帧流程 17/17 PASS（两帧 gen=1→2；每帧仅一次全量拷贝，copy=2/reuse=2/release=2；首帧拷贝 108ms、第二帧 131ms、同 generation 复用 2187ns/2031ns、10000 次 `rgbAt` 约 1008.7ns/次；抽样 4 坐标与 `frame.bitmap.getPixel` 一致；整帧灰度 63ms 与 `GrayImages.fromBitmap` 一致；region 200x200 crop/灰度与 Bitmap 一致；`ScreenshotCache.invalidate` 回收旧帧 Bitmap 后 PixelBuffer 仍可读无悬空；`pixelCache.invalidate` 后旧 buffer 释放且访问抛异常；收尾 T21 缓存为空、recycledCount=2、pixelCache copy=2/reuse=2/release=2 无泄漏）；脚本结束已关闭全部 T22 测试服务（设备无残留启用服务）。
+
+## T23：`findColor()` 区域+阈值（真机验收 PASS）
+
+- 实现：`core-image` 新增 `ColorMatcher`（`findColor` 首命中 / `findAllColors` 多结果）、`ColorMatchConfig`、`ColorMatchAlgorithm`（每通道容差 / 欧氏距离 / 相似度百分比）、`MatchPoint`（源图绝对坐标 + score）、`ColorSearchStats`（耗时/扫描像素数/命中数/裁剪区域/参数失败原因）；`matches` / `similarityScore` 供 T24/T27 复用；未新增依赖、未引入 OpenCV。
+- 语义：`CHANNEL_TOLERANCE` 默认 `threshold=10`，每通道 `|Δ|<=threshold`；`EUCLIDEAN_DISTANCE` 比较 RGB 欧氏距离；`SIMILARITY_PERCENT` 比较相似度百分比；alpha 忽略；region 必填并按 `PixelBuffer.clipRegion` 自动裁剪，空/完全越界抛 `IllegalArgumentException`；未找到返回 `null`（多结果返回空列表）；直接读 `PixelBuffer` 内部数组按 `y*stride+x` 扫描，跳过行尾 padding，不复制整图；同一缓存帧经 `PixelBufferCache` 只全量拷贝一次。
+- 验收 demo：`:spikes:t23-demo`（`T23Service` + `T23Activity`，依赖 `core-image`/`core-a11y`，0 权限、无 `INTERNET`）；操作与预期见 [`spikes/t23-demo/README.md`](spikes/t23-demo/README.md)；Manifest 证据见 [`docs/evidence/T23-manifest-check.txt`](docs/evidence/T23-manifest-check.txt)。真机验收已于 2026-12-22 在 HONOR PPG-AN00 / Android 17 API 37 上完成（`RESULT: ALL PASS`），证据见 [`docs/evidence/T23-真机验收.txt`](docs/evidence/T23-真机验收.txt)、`docs/evidence/T23-states/*.json` 与 `docs/evidence/T23-*.png`：
+
+```bash
+JAVA_HOME=/home/laoban/Downloads/jdk21 ./gradlew assembleDebug
+adb install -r spikes/t23-demo/build/outputs/apk/debug/t23-demo-debug.apk
+python3 spikes/t23-demo/verify_t23.py 2>&1 | tee docs/evidence/T23-真机验收.txt
+```
+
+- 真机关键结果：图像自检 11/11 PASS（精确命中/源图绝对坐标/首命中提前结束；找不到 `null` 与区域外不命中、空/越界 region 异常及 `parameterError`；每通道容差 ±10 边界、欧氏距离、相似度百分比三种阈值语义；半透明/全透明 alpha 忽略与亮度 ±10/±11 边界；stride=7 padding 不扫描与 region 裁剪；多结果行优先与 `maxResults` 上限；`PixelBufferCache` 复用 copyCount=1/reuse=4 与释放；参数校验失败原因可观测；500x500 全扫描每通道 29.29ms / 欧氏 18.34ms / 相似度 0.91ms 均 < 100ms）；真实 1264x2800 缓存帧流程 12/12 PASS（一次全量拷贝 109ms、同 generation 再次 acquire+findColor 5 次 copyCount 仍 1/reuse=5/平均 874.8ns；色块 240x140 首命中 (140,312) score=1.0、`scannedPixels=32081`、elapsed=0.143ms；色块上方 region 返回 `null`；色块内 `findAllColors(maxResults=0)` 返回全部 33,600 像素（13.718ms）、`maxResults=10` 返回首行前 10 个；越界 region 裁剪与 stride 正确；真实帧 500x500 无命中全扫描 0.85ms；收尾旧帧 Bitmap 回收、PixelBuffer 释放、pixelCache copy=1/reuse=5/release=1 无泄漏）；脚本结束已关闭全部 T23 测试服务（设备无残留启用服务）。
+
 ## E2E 集成门槛验证（无障碍 + 找图 + 脚本）
 
 `:spikes:e2e-demo` 是验证专用 app（包名 `com.scriptlite.spike.e2e`，不声明任何权限 / INTERNET）。它绘制一个 120×120 目标图案，通过真实无障碍服务截图，再用 core-image 找图，并由 core-script 执行 JS 调用宿主绑定完成同一件事，最后校验坐标、分数、日志与异常分类。
@@ -338,8 +437,9 @@ python3 spikes/template-demo/tools/generate_materials.py
 
 ## 当前阶段边界
 
-- 已完成 T01 工程骨架、两个 Spike、Spike 结论在 `core-image` / `core-script` 的固化、最小集成门槛验证，以及 M1 的 T02（权限与隐私说明骨架）/ T03（基础页面框架）/ **T10（正式 AccessibilityService 注册、配置、事件策略与异常路径）** / **T20（截图正式封装与失败处理，真机验收 ALL PASS）** / **T21（截图缓存与频率限制，真机验收 ALL PASS）**；`app` 的脚本页/模板页与 `feature-editor` 仍为最小占位。
+- 已完成 T01 工程骨架、两个 Spike、Spike 结论在 `core-image` / `core-script` 的固化、最小集成门槛验证，以及 M1 的 T02（权限与隐私说明骨架）/ T03（基础页面框架）/ **T10（正式 AccessibilityService 注册、配置、事件策略与异常路径）** / **T20（截图正式封装与失败处理，真机验收 ALL PASS）** / **T21（截图缓存与频率限制，真机验收 ALL PASS）** / **T22（图像转换与像素访问层，真机验收 ALL PASS）** / **T23（`findColor()` 区域+阈值，真机验收 ALL PASS）**；`app` 的脚本页/模板页与 `feature-editor` 仍为最小占位。
+- `core-image` 现提供：`PixelBuffer`/`Rgba` 像素访问层（ARGB_8888 4 通道、stride 行步长、单像素/区域读取、边界校验、Bitmap↔PixelBuffer↔GrayImage 转换、拷贝/借用/释放所有权语义、`PixelBufferCache` 按帧 generation 复用）、`ColorMatcher` 找色（每通道容差/欧氏距离/相似度百分比、region 必填裁剪、源图绝对坐标、`findColor` 首命中/`findAllColors` 多结果、`ColorSearchStats` 可观测、直接扫描 `PixelBuffer` 不复制整图）、`GrayImage`/`GrayImages` 灰度转换、`TemplateMatcher`（默认 NCC + 0.90，支持 Bitmap 与 PixelBuffer 源图/模板）。T22 真机验收证据在 `docs/evidence/T22-真机验收.txt`、`docs/evidence/T22-manifest-check.txt`、`docs/evidence/T22-states/` 与 `docs/evidence/T22-*.png`；T23 真机验收证据在 `docs/evidence/T23-真机验收.txt`、`docs/evidence/T23-manifest-check.txt`、`docs/evidence/T23-states/` 与 `docs/evidence/T23-*.png`。
 - `core-a11y` 现提供：正式 XML 配置（description、`typeWindowStateChanged|typeWindowContentChanged`、`feedbackGeneric`、`notificationTimeout=100`、可读窗口内容/手势/截图能力）；`ScriptAccessibilityService.snapshot()` 状态快照与 `AccessibilityErrorCode` 错误码；`AccessibilityEventPolicy` 事件策略（默认所有应用，可配包名白名单，1s 日志节流不丢事件）；`AccessibilityLog`（logcat + 最近 200 条内存日志）；T20 `ScreenshotProvider` 正式异步截图封装（主线程回调、总超时、350ms 串行节流、连续失败熔断、等待中断连立即失败）与同步兼容包装 `AccessibilityScreenshot.capture()`（保持原异常类型/日志兼容，新增 `AccessibilityConfigException`）；T21 `ScreenshotCache`（TTL/容量/显式失效/并发合并/失败回退/断连与重连清空/Bitmap 借用与延迟回收/可观测快照与日志，统一经 T20 节流与熔断）。T10 真机验收证据在 `docs/evidence/T10-真机验收.txt`、`docs/evidence/T10-manifest-check.txt`、`docs/evidence/T10-states/` 与 `docs/evidence/T10-*.png`；T20 真机验收证据在 `docs/evidence/T20-真机验收.txt`、`docs/evidence/T20-manifest-check.txt`、`docs/evidence/T20-states/` 与 `docs/evidence/T20-*.png`；T21 真机验收证据在 `docs/evidence/T21-真机验收.txt`、`docs/evidence/T21-manifest-check.txt`、`docs/evidence/T21-states/` 与 `docs/evidence/T21-*.png`。
-- **下一步 T22**（图像转换与像素访问层：Bitmap/RGBA，待用户确认后开始），随后 T23 完成最小纵向闭环，再扩展 T11/T12/T13/T14 等 P0-2；T52 之前，JS 边界的找图返回暂保留 JSON 字符串形态。
+- **下一步等用户确认进入 T25**（`findImage()` 模板匹配与相似度产品接入，可复用 T23 `ColorMatcher`/`ColorSearchStats` 风格补齐日志与分数）**或 T27**（图色性能与区域约束：region 必填、默认受限区域、日志分数）；随后扩展 T11/T12/T13/T14 等 P0-2；T52 之前，JS 边界的找图返回暂保留 JSON 字符串形态。
 - 没有引入 OpenCV；Spike demo 不被产品模块依赖；`core-script` 的 quickjs-kt 依赖来自正式选型而非 Spike 代码。
 - 产品包与所有验证 demo 均不声明 `INTERNET` 权限；验证期间仅在构建阶段联网拉取依赖。

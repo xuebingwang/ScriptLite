@@ -57,6 +57,12 @@ object TemplateMatcher {
         return PreparedTemplate(GrayImages.fromBitmap(template))
     }
 
+    /** 预处理 PixelBuffer 模板（T22 像素层衔接；拷贝为灰度图，不持有源 buffer）。 */
+    fun prepare(template: PixelBuffer): PreparedTemplate {
+        require(template.width > 0 && template.height > 0) { "模板尺寸非法: ${template.width}x${template.height}" }
+        return PreparedTemplate(template.toGrayImage())
+    }
+
     /** 便捷重载：每次调用都重新预处理模板；重复查找请改用 [prepare] + 对应重载。 */
     fun findImage(
         source: Bitmap,
@@ -65,6 +71,50 @@ object TemplateMatcher {
         config: TemplateMatchConfig = TemplateMatchConfig(),
         stats: SearchStats? = null,
     ): ImageMatch? = findImage(prepare(template), source, region, config, stats)
+
+    /** PixelBuffer 源图 + Bitmap 模板的便捷重载（每次重新预处理模板）。 */
+    fun findImage(
+        source: PixelBuffer,
+        template: Bitmap,
+        region: Rect,
+        config: TemplateMatchConfig = TemplateMatchConfig(),
+        stats: SearchStats? = null,
+    ): ImageMatch? = findImage(prepare(template), source, region, config, stats)
+
+    /**
+     * 在 [PixelBuffer] 源图的 [region] 内查找 [prepared] 模板（T22 像素层接口，供 T25 接入）。
+     *
+     * 与 Bitmap 重载语义一致：region 必填并自动裁剪到图像边界；裁剪后为空抛
+     * [IllegalArgumentException]，模板大于区域返回 `null`。只把 region 区域转灰度（不拷贝整图 RGB）。
+     */
+    fun findImage(
+        prepared: PreparedTemplate,
+        source: PixelBuffer,
+        region: Rect,
+        config: TemplateMatchConfig = TemplateMatchConfig(),
+        stats: SearchStats? = null,
+    ): ImageMatch? {
+        require(config.threshold in 0f..1f) { "threshold 必须在 [0,1] 内: ${config.threshold}" }
+        val clipped = source.clipRegion(region)
+        val left = clipped.left
+        val top = clipped.top
+        val right = clipped.right
+        val bottom = clipped.bottom
+        if (prepared.width > right - left || prepared.height > bottom - top) return null
+
+        val gray = source.toGrayImage(clipped)
+        val result = when (config.algorithm) {
+            TemplateAlgorithm.NCC -> NccMatcher().find(gray, prepared, config.threshold.toDouble(), stats)
+            TemplateAlgorithm.SAD -> SadMatcher().find(gray, prepared, config.threshold.toDouble(), stats)
+        } ?: return null
+        return ImageMatch(
+            x = left + result.x,
+            y = top + result.y,
+            score = result.score.toFloat(),
+            width = prepared.width,
+            height = prepared.height,
+        )
+    }
 
     /**
      * 在 [source] 的 [region] 内查找 [prepared] 模板。
