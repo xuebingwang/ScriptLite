@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+        T02 权限清单：仅声明悬浮窗权限；无障碍服务通过 BIND_ACCESSIBILITY_SERVICE 由系统绑定，
+        不需要 uses-permission；明确不声明 INTERNET（应用无联网能力）。
+    -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <application
+        android:allowBackup="false"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.ScriptLite">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- T02 首次启动隐私说明页，仅由应用内部启动。 -->
+        <activity
+            android:name=".PrivacyActivity"
+            android:exported="false" />
+
+        <!-- T01 只做服务声明与最小骨架，事件处理等 T10 业务不在本阶段实现。 -->
+        <service
+            android:name="com.scriptlite.a11y.ScriptAccessibilityService"
+            android:exported="false"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
+    </application>
+
+</manifest>

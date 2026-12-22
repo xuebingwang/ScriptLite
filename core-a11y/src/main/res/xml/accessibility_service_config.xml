@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    T10 正式无障碍服务配置：
+    - 事件策略：仅监听窗口状态变化与窗口内容变化（typeWindowStateChanged|typeWindowContentChanged），
+      系统层通知节流 100ms；不设置 packageNames，表示默认观察所有应用，包名过滤由应用层
+      AccessibilityEventPolicy 可选配置（默认关闭）。
+    - 能力：读取窗口内容（T12 节点树）、执行手势（T13）、截取屏幕（T20/T21）；
+      缺少任一能力时 ScriptAccessibilityService 会记录 CONFIG_INVALID 与具体告警。
+    - android:description 在系统无障碍设置中向用户说明用途。
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/accessibility_service_description"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:canPerformGestures="true"
+    android:canRetrieveWindowContent="true"
+    android:canTakeScreenshot="true"
+    android:notificationTimeout="100" />

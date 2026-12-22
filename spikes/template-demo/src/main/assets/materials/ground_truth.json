@@ -1,0 +1,926 @@
+{
+  "version": 1,
+  "resolution": [
+    1080,
+    1920
+  ],
+  "region": [
+    0,
+    0,
+    1080,
+    1200
+  ],
+  "tolerancePx": 3,
+  "thresholds": [
+    0.7,
+    0.75,
+    0.8,
+    0.85,
+    0.9,
+    0.95
+  ],
+  "screenshots": [
+    {
+      "file": "screenshots/scene_01.png",
+      "scene": "主城"
+    },
+    {
+      "file": "screenshots/scene_02.png",
+      "scene": "英雄列表"
+    },
+    {
+      "file": "screenshots/scene_03.png",
+      "scene": "背包"
+    },
+    {
+      "file": "screenshots/scene_04.png",
+      "scene": "商店"
+    },
+    {
+      "file": "screenshots/scene_05.png",
+      "scene": "任务"
+    },
+    {
+      "file": "screenshots/scene_06.png",
+      "scene": "公会"
+    },
+    {
+      "file": "screenshots/scene_07.png",
+      "scene": "战斗准备"
+    },
+    {
+      "file": "screenshots/scene_08.png",
+      "scene": "战斗 HUD"
+    },
+    {
+      "file": "screenshots/scene_09.png",
+      "scene": "胜利弹窗"
+    },
+    {
+      "file": "screenshots/scene_10.png",
+      "scene": "设置弹窗"
+    },
+    {
+      "file": "screenshots/scene_11.png",
+      "scene": "限时活动"
+    },
+    {
+      "file": "screenshots/scene_12.png",
+      "scene": "邮件"
+    }
+  ],
+  "positiveTemplates": [
+    {
+      "template": "templates/positive/s01_btn_claim.png",
+      "name": "s01_btn_claim",
+      "screenshot": "screenshots/scene_01.png",
+      "x": 836,
+      "y": 424,
+      "w": 140,
+      "h": 64,
+      "tags": [
+        "button"
+      ]
+    },
+    {
+      "template": "templates/positive/s01_sword_emblem.png",
+      "name": "s01_sword_emblem",
+      "screenshot": "screenshots/scene_01.png",
+      "x": 836,
+      "y": 606,
+      "w": 128,
+      "h": 128,
+      "tags": [
+        "icon",
+        "gradient"
+      ]
+    },
+    {
+      "template": "templates/positive/s01_icon_bag.png",
+      "name": "s01_icon_bag",
+      "screenshot": "screenshots/scene_01.png",
+      "x": 100,
+      "y": 850,
+      "w": 120,
+      "h": 120,
+      "tags": [
+        "icon",
+        "gradient"
+      ]
+    },
+    {
+      "template": "templates/positive/s02_btn_upgrade.png",
+      "name": "s02_btn_upgrade",
+      "screenshot": "screenshots/scene_02.png",
+      "x": 360,
+      "y": 614,
+      "w": 126,
+      "h": 54,
+      "tags": [
+        "button"
+      ]
+    },
+    {
+      "template": "templates/positive/s02_hero_title.png",
+      "name": "s02_hero_title",
+      "screenshot": "screenshots/scene_02.png",
+      "x": 276,
+      "y": 386,
+      "w": 150,
+      "h": 80,
+      "tags": [
+        "text"
+      ]
+    },
+    {
+      "template": "templates/positive/s02_portrait_archer.png",
+      "name": "s02_portrait_archer",
+      "screenshot": "screenshots/scene_02.png",
+      "x": 100,
+      "y": 790,
+      "w": 144,
+      "h": 144,
+      "tags": [
+        "icon"
+      ]
+    },
+    {
+      "template": "templates/positive/s03_item_potion.png",
+      "name": "s03_item_potion",
+      "screenshot": "screenshots/scene_03.png",
+      "x": 125,
+      "y": 827,
+      "w": 150,
+      "h": 150,
+      "tags": [
+        "item",
+        "gradient"
+      ]
+    },
+    {
+      "template": "templates/positive/s03_btn_use.png",
+      "name": "s03_btn_use",
+      "screenshot": "screenshots/scene_03.png",
+      "x": 720,
+      "y": 1024,
+      "w": 140,
+      "h": 64,
+      "tags": [
+        "button"
+      ]
+    },
+    {
+      "template": "templates/positive/s03_btn_sell.png",
+      "name": "s03_btn_sell",
+      "screenshot": "screenshots/scene_03.png",
+      "x": 880,
+      "y": 1024,
+      "w": 120,
+      "h": 64,
+      "tags": [
+        "button"
+      ]
+    },
+    {
+      "template": "templates/positive/s04_offer_badge.png",
+      "name": "s04_offer_badge",
+      "screenshot": "screenshots/scene_04.png",
+      "x": 730,
+      "y": 270,
+      "w": 150,
+      "h": 150,
+      "tags": [
+        "gradient",
+        "icon"
+      ]
+    },
+    {
+      "template": "templates/positive/s04_price_tag.png",
+      "name": "s04_price_tag",
+      "screenshot": "screenshots/scene_04.png",
+      "x": 80,
+      "y": 868,
+      "w": 140,
+      "h": 52,
+      "tags": [
+        "text",
+        "icon"
+      ]
+    },
+    {
+      "template": "templates/positive/s04_btn_buy.png",
+      "name": "s04_btn_buy",
+      "screenshot": "screenshots/scene_04.png",
+      "x": 136,
+      "y": 940,
+      "w": 148,
+      "h": 56,
+      "tags": [
+        "button"
+      ]
+    },
+    {
+      "template": "templates/positive/s05_btn_go.png",
+      "name": "s05_btn_go",
+      "screenshot": "screenshots/scene_05.png",
+      "x": 840,
+      "y": 414,
+      "w": 140,
+      "h": 64,
+      "tags": [
+        "button"
+      ]
+    },
+    {
+      "template": "templates/positive/s05_icon_scroll.png",
+      "name": "s05_icon_scroll",
+      "screenshot": "screenshots/scene_05.png",
+      "x": 104,
+      "y": 592,
+      "w": 96,
+      "h": 96,
+      "tags": [
+        "icon"
+      ]
+    },
+    {
+      "template": "templates/positive/s05_progress_bar.png",
+      "name": "s05_progress_bar",
+      "screenshot": "screenshots/scene_05.png",
+      "x": 246,
+      "y": 658,
+      "w": 150,
+      "h": 54,
+      "tags": [
+        "text",
+        "gradient"
+      ]
+    },
+    {
+      "template": "templates/positive/s06_guild_crest.png",
+      "name": "s06_guild_crest",
+      "screenshot": "screenshots/scene_06.png",
+      "x": 136,
+      "y": 344,
+      "w": 150,
+      "h": 150,
+      "tags": [
+        "icon",
+        "gradient"
+      ]
+    },
+    {
+      "template": "templates/positive/s06_btn_donate.png",
+      "name": "s06_btn_donate",
+      "screenshot": "screenshots/scene_06.png",
+      "x": 820,
+      "y": 446,
+      "w": 140,
+      "h": 64,
+      "tags": [
+        "button"
+      ]
+    },
+    {
+      "template": "templates/positive/s06_btn_guildwar.png",
+      "name": "s06_btn_guildwar",
+      "screenshot": "screenshots/scene_06.png",
+      "x": 820,
+      "y": 532,
+      "w": 140,
+      "h": 64,
+      "tags": [
+        "button"
+      ]
+    },
+    {
+      "template": "templates/positive/s07_boss_portrait.png",
+      "name": "s07_boss_portrait",
+      "screenshot": "screenshots/scene_07.png",
+      "x": 790,
+      "y": 318,
+      "w": 148,
+      "h": 148,
+      "tags": [
+        "icon",
+        "gradient"
+      ]
+    },
+    {
+      "template": "templates/positive/s07_power_badge.png",
+      "name": "s07_power_badge",
+      "screenshot": "screenshots/scene_07.png",
+      "x": 102,
+      "y": 464,
+      "w": 150,
+      "h": 54,
+      "tags": [
+        "text",
+        "gradient"
+      ]
+    },
+    {
+      "template": "templates/positive/s07_hero_slot.png",
+      "name": "s07_hero_slot",
+      "screenshot": "screenshots/scene_07.png",
+      "x": 266,
+      "y": 674,
+      "w": 150,
+      "h": 140,
+      "tags": [
+        "icon",
+        "gradient"
+      ]
+    },
+    {
+      "template": "templates/positive/s07_btn_start.png",
+      "name": "s07_btn_start",
+      "screenshot": "screenshots/scene_07.png",
+      "x": 450,
+      "y": 950,
+      "w": 150,
+      "h": 96,
+      "tags": [
+        "button"
+      ]
+    },
+    {
+      "template": "templates/positive/s08_timer.png",
+      "name": "s08_timer",
+      "screenshot": "screenshots/scene_08.png",
+      "x": 470,
+      "y": 44,
+      "w": 140,
+      "h": 64,
+      "tags": [
+        "text",
+        "gradient"
+      ]
+    },
+    {
+      "template": "templates/positive/s08_skill_fire.png",
+      "name": "s08_skill_fire",
+      "screenshot": "screenshots/scene_08.png",
+      "x": 100,
+      "y": 916,
+      "w": 128,
+      "h": 128,
+      "tags": [
+        "icon",
+        "gradient"
+      ]
+    },
+    {
+      "template": "templates/positive/s08_skill_heal.png",
+      "name": "s08_skill_heal",
+      "screenshot": "screenshots/scene_08.png",
+      "x": 350,
+      "y": 916,
+      "w": 128,
+      "h": 128,
+      "tags": [
+        "icon",
+        "gradient"
+      ]
+    },
+    {
+      "template": "templates/positive/s09_star_badge.png",
+      "name": "s09_star_badge",
+      "screenshot": "screenshots/scene_09.png",
+      "x": 470,
+      "y": 388,
+      "w": 140,
+      "h": 140,
+      "tags": [
+        "icon",
+        "gradient"
+      ]
+    },
+    {
+      "template": "templates/positive/s09_reward_chest.png",
+      "name": "s09_reward_chest",
+      "screenshot": "screenshots/scene_09.png",
+      "x": 476,
+      "y": 636,
+      "w": 128,
+      "h": 128,
+      "tags": [
+        "icon",
+        "gradient"
+      ]
+    },
+    {
+      "template": "templates/positive/s09_btn_continue.png",
+      "name": "s09_btn_continue",
+      "screenshot": "screenshots/scene_09.png",
+      "x": 280,
+      "y": 958,
+      "w": 148,
+      "h": 64,
+      "tags": [
+        "button"
+      ]
+    },
+    {
+      "template": "templates/positive/s10_toggle_on.png",
+      "name": "s10_toggle_on",
+      "screenshot": "screenshots/scene_10.png",
+      "x": 760,
+      "y": 438,
+      "w": 150,
+      "h": 60,
+      "tags": [
+        "gradient",
+        "icon"
+      ]
+    },
+    {
+      "template": "templates/positive/s10_volume_slider.png",
+      "name": "s10_volume_slider",
+      "screenshot": "screenshots/scene_10.png",
+      "x": 630,
+      "y": 927,
+      "w": 150,
+      "h": 60,
+      "tags": [
+        "gradient",
+        "icon"
+      ]
+    },
+    {
+      "template": "templates/positive/s10_btn_confirm.png",
+      "name": "s10_btn_confirm",
+      "screenshot": "screenshots/scene_10.png",
+      "x": 760,
+      "y": 1026,
+      "w": 140,
+      "h": 64,
+      "tags": [
+        "button"
+      ]
+    },
+    {
+      "template": "templates/positive/s11_event_emblem.png",
+      "name": "s11_event_emblem",
+      "screenshot": "screenshots/scene_11.png",
+      "x": 100,
+      "y": 278,
+      "w": 150,
+      "h": 150,
+      "tags": [
+        "gradient",
+        "text"
+      ]
+    },
+    {
+      "template": "templates/positive/s11_countdown.png",
+      "name": "s11_countdown",
+      "screenshot": "screenshots/scene_11.png",
+      "x": 112,
+      "y": 476,
+      "w": 144,
+      "h": 52,
+      "tags": [
+        "text",
+        "gradient"
+      ]
+    },
+    {
+      "template": "templates/positive/s11_btn_join.png",
+      "name": "s11_btn_join",
+      "screenshot": "screenshots/scene_11.png",
+      "x": 455,
+      "y": 1032,
+      "w": 150,
+      "h": 82,
+      "tags": [
+        "button"
+      ]
+    },
+    {
+      "template": "templates/positive/s12_mail_icon.png",
+      "name": "s12_mail_icon",
+      "screenshot": "screenshots/scene_12.png",
+      "x": 92,
+      "y": 284,
+      "w": 88,
+      "h": 88,
+      "tags": [
+        "icon"
+      ]
+    },
+    {
+      "template": "templates/positive/s12_attachment_gem.png",
+      "name": "s12_attachment_gem",
+      "screenshot": "screenshots/scene_12.png",
+      "x": 340,
+      "y": 892,
+      "w": 140,
+      "h": 140,
+      "tags": [
+        "icon",
+        "gradient"
+      ]
+    },
+    {
+      "template": "templates/positive/s12_btn_claim.png",
+      "name": "s12_btn_claim",
+      "screenshot": "screenshots/scene_12.png",
+      "x": 806,
+      "y": 1000,
+      "w": 148,
+      "h": 64,
+      "tags": [
+        "button"
+      ]
+    }
+  ],
+  "negativeTemplates": [
+    "templates/negative/neg_01_fox.png",
+    "templates/negative/neg_02_green_potion.png",
+    "templates/negative/neg_03_pack_button.png",
+    "templates/negative/neg_04_snowflake.png",
+    "templates/negative/neg_05_ssr_banner.png",
+    "templates/negative/neg_06_heart_gem.png",
+    "templates/negative/neg_07_lock.png",
+    "templates/negative/neg_08_crown.png"
+  ],
+  "boundarySuites": [
+    {
+      "name": "brightness",
+      "description": "截图线性亮度变化（x0.85 / x1.15），模板与坐标不变",
+      "cases": [
+        {
+          "screenshot": "variants/bright_scene_01_85.png",
+          "template": "templates/positive/s01_btn_claim.png",
+          "x": 836,
+          "y": 424,
+          "tag": "bright_85",
+          "label": "亮度 x0.85"
+        },
+        {
+          "screenshot": "variants/bright_scene_01_85.png",
+          "template": "templates/positive/s01_sword_emblem.png",
+          "x": 836,
+          "y": 606,
+          "tag": "bright_85",
+          "label": "亮度 x0.85"
+        },
+        {
+          "screenshot": "variants/bright_scene_01_114.png",
+          "template": "templates/positive/s01_btn_claim.png",
+          "x": 836,
+          "y": 424,
+          "tag": "bright_114",
+          "label": "亮度 x1.15"
+        },
+        {
+          "screenshot": "variants/bright_scene_01_114.png",
+          "template": "templates/positive/s01_sword_emblem.png",
+          "x": 836,
+          "y": 606,
+          "tag": "bright_114",
+          "label": "亮度 x1.15"
+        },
+        {
+          "screenshot": "variants/bright_scene_02_85.png",
+          "template": "templates/positive/s02_btn_upgrade.png",
+          "x": 360,
+          "y": 614,
+          "tag": "bright_85",
+          "label": "亮度 x0.85"
+        },
+        {
+          "screenshot": "variants/bright_scene_02_85.png",
+          "template": "templates/positive/s02_hero_title.png",
+          "x": 276,
+          "y": 386,
+          "tag": "bright_85",
+          "label": "亮度 x0.85"
+        },
+        {
+          "screenshot": "variants/bright_scene_02_114.png",
+          "template": "templates/positive/s02_btn_upgrade.png",
+          "x": 360,
+          "y": 614,
+          "tag": "bright_114",
+          "label": "亮度 x1.15"
+        },
+        {
+          "screenshot": "variants/bright_scene_02_114.png",
+          "template": "templates/positive/s02_hero_title.png",
+          "x": 276,
+          "y": 386,
+          "tag": "bright_114",
+          "label": "亮度 x1.15"
+        },
+        {
+          "screenshot": "variants/bright_scene_04_85.png",
+          "template": "templates/positive/s04_offer_badge.png",
+          "x": 730,
+          "y": 270,
+          "tag": "bright_85",
+          "label": "亮度 x0.85"
+        },
+        {
+          "screenshot": "variants/bright_scene_04_85.png",
+          "template": "templates/positive/s04_price_tag.png",
+          "x": 80,
+          "y": 868,
+          "tag": "bright_85",
+          "label": "亮度 x0.85"
+        },
+        {
+          "screenshot": "variants/bright_scene_04_114.png",
+          "template": "templates/positive/s04_offer_badge.png",
+          "x": 730,
+          "y": 270,
+          "tag": "bright_114",
+          "label": "亮度 x1.15"
+        },
+        {
+          "screenshot": "variants/bright_scene_04_114.png",
+          "template": "templates/positive/s04_price_tag.png",
+          "x": 80,
+          "y": 868,
+          "tag": "bright_114",
+          "label": "亮度 x1.15"
+        },
+        {
+          "screenshot": "variants/bright_scene_05_85.png",
+          "template": "templates/positive/s05_btn_go.png",
+          "x": 840,
+          "y": 414,
+          "tag": "bright_85",
+          "label": "亮度 x0.85"
+        },
+        {
+          "screenshot": "variants/bright_scene_05_85.png",
+          "template": "templates/positive/s05_icon_scroll.png",
+          "x": 104,
+          "y": 592,
+          "tag": "bright_85",
+          "label": "亮度 x0.85"
+        },
+        {
+          "screenshot": "variants/bright_scene_05_114.png",
+          "template": "templates/positive/s05_btn_go.png",
+          "x": 840,
+          "y": 414,
+          "tag": "bright_114",
+          "label": "亮度 x1.15"
+        },
+        {
+          "screenshot": "variants/bright_scene_05_114.png",
+          "template": "templates/positive/s05_icon_scroll.png",
+          "x": 104,
+          "y": 592,
+          "tag": "bright_114",
+          "label": "亮度 x1.15"
+        },
+        {
+          "screenshot": "variants/bright_scene_07_85.png",
+          "template": "templates/positive/s07_boss_portrait.png",
+          "x": 790,
+          "y": 318,
+          "tag": "bright_85",
+          "label": "亮度 x0.85"
+        },
+        {
+          "screenshot": "variants/bright_scene_07_85.png",
+          "template": "templates/positive/s07_power_badge.png",
+          "x": 102,
+          "y": 464,
+          "tag": "bright_85",
+          "label": "亮度 x0.85"
+        },
+        {
+          "screenshot": "variants/bright_scene_07_114.png",
+          "template": "templates/positive/s07_boss_portrait.png",
+          "x": 790,
+          "y": 318,
+          "tag": "bright_114",
+          "label": "亮度 x1.15"
+        },
+        {
+          "screenshot": "variants/bright_scene_07_114.png",
+          "template": "templates/positive/s07_power_badge.png",
+          "x": 102,
+          "y": 464,
+          "tag": "bright_114",
+          "label": "亮度 x1.15"
+        },
+        {
+          "screenshot": "variants/bright_scene_11_85.png",
+          "template": "templates/positive/s11_event_emblem.png",
+          "x": 100,
+          "y": 278,
+          "tag": "bright_85",
+          "label": "亮度 x0.85"
+        },
+        {
+          "screenshot": "variants/bright_scene_11_85.png",
+          "template": "templates/positive/s11_countdown.png",
+          "x": 112,
+          "y": 476,
+          "tag": "bright_85",
+          "label": "亮度 x0.85"
+        },
+        {
+          "screenshot": "variants/bright_scene_11_114.png",
+          "template": "templates/positive/s11_event_emblem.png",
+          "x": 100,
+          "y": 278,
+          "tag": "bright_114",
+          "label": "亮度 x1.15"
+        },
+        {
+          "screenshot": "variants/bright_scene_11_114.png",
+          "template": "templates/positive/s11_countdown.png",
+          "x": 112,
+          "y": 476,
+          "tag": "bright_114",
+          "label": "亮度 x1.15"
+        }
+      ]
+    },
+    {
+      "name": "gradient",
+      "description": "截图平滑渐变光照变化，模板与坐标不变",
+      "cases": [
+        {
+          "screenshot": "variants/gradient_scene_03.png",
+          "template": "templates/positive/s03_item_potion.png",
+          "x": 125,
+          "y": 827,
+          "tag": "gradient_gain",
+          "label": "平滑渐变光照 0.86→1.12"
+        },
+        {
+          "screenshot": "variants/gradient_scene_03.png",
+          "template": "templates/positive/s03_btn_use.png",
+          "x": 720,
+          "y": 1024,
+          "tag": "gradient_gain",
+          "label": "平滑渐变光照 0.86→1.12"
+        },
+        {
+          "screenshot": "variants/gradient_scene_06.png",
+          "template": "templates/positive/s06_guild_crest.png",
+          "x": 136,
+          "y": 344,
+          "tag": "gradient_gain",
+          "label": "平滑渐变光照 0.86→1.12"
+        },
+        {
+          "screenshot": "variants/gradient_scene_06.png",
+          "template": "templates/positive/s06_btn_donate.png",
+          "x": 820,
+          "y": 446,
+          "tag": "gradient_gain",
+          "label": "平滑渐变光照 0.86→1.12"
+        },
+        {
+          "screenshot": "variants/gradient_scene_09.png",
+          "template": "templates/positive/s09_star_badge.png",
+          "x": 470,
+          "y": 388,
+          "tag": "gradient_gain",
+          "label": "平滑渐变光照 0.86→1.12"
+        },
+        {
+          "screenshot": "variants/gradient_scene_09.png",
+          "template": "templates/positive/s09_reward_chest.png",
+          "x": 476,
+          "y": 636,
+          "tag": "gradient_gain",
+          "label": "平滑渐变光照 0.86→1.12"
+        },
+        {
+          "screenshot": "variants/gradient_scene_10.png",
+          "template": "templates/positive/s10_toggle_on.png",
+          "x": 760,
+          "y": 438,
+          "tag": "gradient_gain",
+          "label": "平滑渐变光照 0.86→1.12"
+        },
+        {
+          "screenshot": "variants/gradient_scene_10.png",
+          "template": "templates/positive/s10_volume_slider.png",
+          "x": 630,
+          "y": 927,
+          "tag": "gradient_gain",
+          "label": "平滑渐变光照 0.86→1.12"
+        }
+      ]
+    },
+    {
+      "name": "translucent",
+      "description": "模板邻域叠加半透明遮罩（模拟弹窗/高光/半透明层变化）",
+      "cases": [
+        {
+          "screenshot": "variants/translucent_scene_01_30.png",
+          "template": "templates/positive/s01_sword_emblem.png",
+          "x": 836,
+          "y": 606,
+          "tag": "translucent_30",
+          "label": "半透明覆盖 alpha=0.30 tint=(235, 240, 255)"
+        },
+        {
+          "screenshot": "variants/translucent_scene_01_55.png",
+          "template": "templates/positive/s01_sword_emblem.png",
+          "x": 836,
+          "y": 606,
+          "tag": "translucent_55",
+          "label": "半透明覆盖 alpha=0.55 tint=(20, 26, 44)"
+        },
+        {
+          "screenshot": "variants/translucent_scene_04_30.png",
+          "template": "templates/positive/s04_price_tag.png",
+          "x": 80,
+          "y": 868,
+          "tag": "translucent_30",
+          "label": "半透明覆盖 alpha=0.30 tint=(235, 240, 255)"
+        },
+        {
+          "screenshot": "variants/translucent_scene_04_55.png",
+          "template": "templates/positive/s04_price_tag.png",
+          "x": 80,
+          "y": 868,
+          "tag": "translucent_55",
+          "label": "半透明覆盖 alpha=0.55 tint=(20, 26, 44)"
+        },
+        {
+          "screenshot": "variants/translucent_scene_09_30.png",
+          "template": "templates/positive/s09_reward_chest.png",
+          "x": 476,
+          "y": 636,
+          "tag": "translucent_30",
+          "label": "半透明覆盖 alpha=0.30 tint=(235, 240, 255)"
+        },
+        {
+          "screenshot": "variants/translucent_scene_09_55.png",
+          "template": "templates/positive/s09_reward_chest.png",
+          "x": 476,
+          "y": 636,
+          "tag": "translucent_55",
+          "label": "半透明覆盖 alpha=0.55 tint=(20, 26, 44)"
+        },
+        {
+          "screenshot": "variants/translucent_scene_11_30.png",
+          "template": "templates/positive/s11_countdown.png",
+          "x": 112,
+          "y": 476,
+          "tag": "translucent_30",
+          "label": "半透明覆盖 alpha=0.30 tint=(235, 240, 255)"
+        },
+        {
+          "screenshot": "variants/translucent_scene_11_55.png",
+          "template": "templates/positive/s11_countdown.png",
+          "x": 112,
+          "y": 476,
+          "tag": "translucent_55",
+          "label": "半透明覆盖 alpha=0.55 tint=(20, 26, 44)"
+        }
+      ]
+    },
+    {
+      "name": "animation",
+      "description": "模拟元素动画/发光脉动（3px 叠影 40% + 柔光）",
+      "cases": [
+        {
+          "screenshot": "variants/motion_scene_02.png",
+          "template": "templates/positive/s02_btn_upgrade.png",
+          "x": 360,
+          "y": 614,
+          "tag": "motion_echo",
+          "label": "动画脉动：3px 叠影 + 柔光"
+        },
+        {
+          "screenshot": "variants/motion_scene_08.png",
+          "template": "templates/positive/s08_timer.png",
+          "x": 470,
+          "y": 44,
+          "tag": "motion_echo",
+          "label": "动画脉动：3px 叠影 + 柔光"
+        },
+        {
+          "screenshot": "variants/motion_scene_09.png",
+          "template": "templates/positive/s09_star_badge.png",
+          "x": 470,
+          "y": 388,
+          "tag": "motion_echo",
+          "label": "动画脉动：3px 叠影 + 柔光"
+        },
+        {
+          "screenshot": "variants/motion_scene_12.png",
+          "template": "templates/positive/s12_mail_icon.png",
+          "x": 92,
+          "y": 284,
+          "tag": "motion_echo",
+          "label": "动画脉动：3px 叠影 + 柔光"
+        }
+      ]
+    }
+  ]
+}

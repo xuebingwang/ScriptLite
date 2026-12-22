@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ScriptLite</string>
+    <string name="privacy_title">隐私说明与权限清单</string>
+    <string name="privacy_title_first_launch">隐私说明与权限清单</string>
+</resources>

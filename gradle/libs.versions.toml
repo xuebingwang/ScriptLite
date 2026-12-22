@@ -1,0 +1,17 @@
+[versions]
+# 团队统一工具链与依赖版本（单一版本来源）。
+# 注意：Gradle wrapper 版本在 gradle/wrapper/gradle-wrapper.properties 中维护。
+agp = "8.10.1"
+kotlin = "2.4.21"
+coroutines = "1.11.0"
+quickjs = "1.1.4"
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+android-library = { id = "com.android.library", version.ref = "agp" }
+kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+
+[libraries]
+quickjs = { module = "io.github.dokar3:quickjs-kt", version.ref = "quickjs" }
+coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
+coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }

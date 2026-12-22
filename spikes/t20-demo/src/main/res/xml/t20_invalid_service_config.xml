@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    T20 故障注入配置：故意缺少 android:canTakeScreenshot="true"，
+    使系统下发的 AccessibilityServiceInfo 不包含 CAPABILITY_CAN_TAKE_SCREENSHOT，
+    用于在真机上验证 ScriptAccessibilityService 的 CONFIG_INVALID 与
+    ScreenshotProvider 的 SCREENSHOT_CONFIG_INVALID 路径。
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/accessibility_service_description"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:canPerformGestures="true"
+    android:canRetrieveWindowContent="true"
+    android:notificationTimeout="100" />

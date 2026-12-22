@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- T20 验收 demo：不声明 INTERNET，也不申请任何 uses-permission。 -->
+    <application
+        android:allowBackup="false"
+        android:label="ScriptLite T20 Demo"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+
+        <activity
+            android:name=".T20Activity"
+            android:exported="true"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- 正常服务：与产品 app 相同的正式 XML 配置，走真实系统 takeScreenshot。 -->
+        <service
+            android:name=".T20Service"
+            android:label="ScriptLite T20 Normal"
+            android:exported="false"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
+
+        <!-- 故障注入：缺少 canTakeScreenshot 的配置，用于真机验证“配置无效”路径。 -->
+        <service
+            android:name=".T20InvalidService"
+            android:label="ScriptLite T20 Invalid"
+            android:exported="false"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/t20_invalid_service_config" />
+        </service>
+
+        <!-- 故障注入：配置合法但系统回调永不返回，用于真机验证超时与等待中断连。 -->
+        <service
+            android:name=".T20TimeoutService"
+            android:label="ScriptLite T20 Timeout"
+            android:exported="false"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
+
+        <!-- 故障注入：系统回调 onFailure 或抛出 SecurityException，用于系统拒绝/连续失败。 -->
+        <service
+            android:name=".T20FailureService"
+            android:label="ScriptLite T20 Failure"
+            android:exported="false"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
+    </application>
+
+</manifest>

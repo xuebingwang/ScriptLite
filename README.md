@@ -1,0 +1,345 @@
+# ScriptLite
+
+ScriptLite Android MVP 的工程骨架（v0.4 T01）、两项前置 Spike 结论落地、“无障碍 + 找图 + 脚本执行”最小集成门槛验证，以及 M1 任务 T02（权限与隐私说明骨架）/ T03（基础页面框架）/ T10（正式 AccessibilityService 注册、配置与异常路径）/ T20（`takeScreenshot()` 正式封装与失败处理）/ T21（截图缓存与频率限制），均已真机验收 ALL PASS。当前按已确认的 M1 计划推进，下一步 T22（图像转换与像素访问层，待用户确认后开始）。
+
+1. **Spike 1**：`quickjs-kt 1.1.4` 真机集成验证 → [`SPIKE-quickjs-result.md`](SPIKE-quickjs-result.md)
+2. **Spike 2**：自实现 NCC / SAD 真机基准与阈值标定 → [`SPIKE-template-matching-result.md`](SPIKE-template-matching-result.md)
+3. **Spike 结论固化**：`core-script`（quickjs-kt 封装、异常按类型区分）与 `core-image`（默认 NCC + threshold 0.90，参数可配置）
+4. **最小集成门槛**：`:spikes:e2e-demo` 在真机串通无障碍截图 → core-image 找图 → core-script 执行脚本并校验结果
+5. **T02 / T03（M1 首批）**：首次启动隐私说明与权限清单、首页/脚本/模板/关于四页导航框架（验收证据见 [`docs/evidence/T02-T03-真机验收.txt`](docs/evidence/T02-T03-真机验收.txt)）
+6. **T10（M1）**：正式 `AccessibilityService` 配置（description、窗口事件、100ms 系统节流、读取内容/手势/截图能力）、连接时配置校验、事件策略（默认全应用/可选包名白名单/日志节流不丢事件）、状态/错误码/日志可观测与断连/重连/关闭路径（验收证据见 [`docs/evidence/T10-真机验收.txt`](docs/evidence/T10-真机验收.txt) 与 [`docs/evidence/T10-manifest-check.txt`](docs/evidence/T10-manifest-check.txt)）
+7. **T20（M1）**：正式异步截图接口 `ScreenshotProvider`（主线程回调、总超时、350ms 串行节流、连续失败 3 次冷却 4s、等待中断连立即失败、统一复用 T10 错误码/状态/日志）、同步兼容包装 `AccessibilityScreenshot.capture()`、验收 demo `:spikes:t20-demo` 与 `verify_t20.py`（真机验收 `RESULT: ALL PASS`；证据见 [`docs/evidence/T20-真机验收.txt`](docs/evidence/T20-真机验收.txt)、[`docs/evidence/T20-manifest-check.txt`](docs/evidence/T20-manifest-check.txt)、`docs/evidence/T20-states/` 与 `docs/evidence/T20-*.png`，验收说明见 [`spikes/t20-demo/README.md`](spikes/t20-demo/README.md)）
+8. **T21（M1）**：截图缓存与频率限制 `ScreenshotCache`（TTL 默认 400ms、容量 1..8、`forceRefresh`、并发请求合并、显式 `invalidate(reason)`、断连/重连清空、失败回退 stale fallback、Bitmap 借用与延迟回收、可观测快照与日志；统一经 T20 节流与熔断，不另设限频）、验收 demo `:spikes:t21-demo` 与 `verify_t21.py`（真机验收 `RESULT: ALL PASS`；证据见 [`docs/evidence/T21-真机验收.txt`](docs/evidence/T21-真机验收.txt)、[`docs/evidence/T21-manifest-check.txt`](docs/evidence/T21-manifest-check.txt)、`docs/evidence/T21-states/` 与 `docs/evidence/T21-*.png`，验收说明见 [`spikes/t21-demo/README.md`](spikes/t21-demo/README.md)）
+9. **后续任务清单**：[`docs/下一里程碑任务清单.md`](docs/下一里程碑任务清单.md)（已确认执行 M1；每项任务状态与验收证据在该文件维护）
+
+需求、技术方案与验证步骤原文在 `docs/`。
+
+## 结论速览
+
+| 项 | 结论 |
+|---|---|
+| Spike 1 QuickJS | `quickjs-kt 1.1.4` **通过**（全部 7 个用例通过；evaluate/中断/超时/绑定/ABI 均正常；`memoryLimit` 可用且 8 MiB 限制生效；release APK 体积增量 +3,925,933 字节，约 +3.74 MiB）；按规则不验证 Zipline |
+| Spike 2 模板匹配 | 默认算法 **NCC**，默认 `threshold = 0.90`；基准集 P95 **30.78 ms**（全量 P95 32.76 ms，最大单次 46.21 ms），**满足 ≤150 ms**；亮度/渐变/半透明边界 NCC 明显优于 SAD |
+| 正式模块固化 | `core-script` 提供 `QuickJsScriptEngine`（类型化异常、stop/timeout/内存上限/绑定）；`core-image` 提供 `TemplateMatcher`（默认 NCC + 0.90，可选 SAD，区域必填） |
+| E2E 集成门槛 | 真机 **PASS**：无障碍截图 1264×2800（37 ms），默认 NCC+0.90 找图命中 `(160,555)` score 1.0（7 ms），JS 脚本经宿主绑定调用找图返回一致坐标并在 6 ms 内完成；`ScriptTimeoutException` / `ScriptStoppedException`（响应 0.28 ms）/ `ScriptEvaluationException`（JS 错误与 8 MiB OOM）分类全部通过 |
+| T10 无障碍服务 | 真机 **PASS**（HONOR PPG-AN00 / Android 17 API 37）：配置校验 `eventTypes=0x820` / `capabilities=0xa1`（含 canTakeScreenshot）/ `notificationTimeout=100ms`；默认事件策略/包名白名单/1s 日志节流不丢事件；未连接、配置缺失/不完整、系统解绑自动重连、用户关闭保持断开、重新开启恢复、截图不回退（1264×2800）全部通过；状态/错误码/日志见 `AccessibilityServiceSnapshot` 与 `docs/evidence/T10-states/` |
+| T20 截图封装 | 真机 **PASS**（HONOR PPG-AN00 / Android 17 API 37，`RESULT: ALL PASS`）：异步成功截图 `1264x2800`（68ms）、连续两次请求节流（51ms / 415ms，无平台限频 `errorCode=3`）、未连接（异步 + 同步兼容）、配置无效（缺 `canTakeScreenshot`）、700ms 超时（实际 701ms）、等待回调期间服务断开（60s 请求 12459ms 内立即 `NOT_CONNECTED`）、断连后截图、`SecurityException` 系统拒绝、`onFailure(6)` 连续 3 次失败后冷却 4s 拒绝且到期可探测、恢复后截图成功 `1264x2800`（56ms）全部通过；证据见 `docs/evidence/T20-真机验收.txt`、`docs/evidence/T20-states/`、`docs/evidence/T20-*.png` |
+| T21 截图缓存 | 真机 **PASS**（HONOR PPG-AN00 / Android 17 API 37，`RESULT: ALL PASS`）：缓存命中不触发系统截图（`HIT`，age=3ms，elapsed=4ms，`serviceCalls` 仅 +1）、TTL 400ms 过期后重新截图（gen 2→3，`expiredCount+1`，旧帧回收）、显式 `invalidate("manual")` 立即清空回收、并发 3 次 `forceRefresh` 合并为 1 次系统截图、连续两次强制刷新经 350ms 节流排队（44ms / 360ms，无 `errorCode=3`）、容量 2 淘汰与缩容回收、`onFailure(6)` 失败回退旧帧（`STALE_FALLBACK`）、连续 3 次失败后冷却期拒绝（不调用系统）及冷却恢复、断连后缓存清空且 `NOT_CONNECTED` 不回退旧帧全部通过；证据见 `docs/evidence/T21-真机验收.txt`、`docs/evidence/T21-states/`、`docs/evidence/T21-*.png` |
+
+原始真机数据已归档：
+
+- `spikes/quickjs-demo/results/spike-quickjs-result.json`
+- `spikes/template-demo/results/spike-template-result.json`
+- `spikes/template-demo/results/spike-template-details.csv`
+- `spikes/template-demo/results/spike-template-summary.md`
+- `spikes/e2e-demo/results/e2e-result.json`
+
+## 目录结构
+
+```
+ScriptLite/
+├── app/                          # 产品入口：com.scriptlite.app（T01 骨架 + T02 隐私说明 + T03 四页导航框架）
+├── core-a11y/                    # T10 正式无障碍服务配置/状态/事件策略/异常路径 + T20 正式截图封装 + T21 截图缓存
+├── core-image/                   # 正式图像模块：GrayImage + 自实现 NCC/SAD（默认 NCC + 0.90）
+├── core-script/                  # 正式脚本模块：quickjs-kt 1.1.4 封装 + 类型化异常
+├── feature-editor/               # 编辑器 UI 模块骨架（空实现，待 T60+）
+├── spikes/
+│   ├── quickjs-demo/             # Spike 1 可运行 demo（withQjs / baseline 两个 flavor）
+│   ├── template-demo/            # Spike 2 可运行 demo + 基准代码 + 素材 + 生成工具
+│   ├── e2e-demo/                 # 最小集成门槛 demo（无障碍 + 找图 + 脚本）
+│   ├── t10-demo/                 # T10 真机验收 demo + verify_t10.py（仅验证用，不依赖 app）
+│   ├── t20-demo/                 # T20 截图封装真机验收 demo + verify_t20.py + check_manifest.sh（仅验证用，不依赖 app）
+│   ├── t21-demo/                 # T21 截图缓存真机验收 demo + verify_t21.py + check_manifest.sh（仅验证用，不依赖 app）
+├── docs/                         # 需求、技术方案、WBS、验证文档、下一里程碑任务清单、evidence/ 真机验收证据
+├── SPIKE-quickjs-result.md
+├── SPIKE-template-matching-result.md
+├── gradle/libs.versions.toml     # 版本目录（AGP/Kotlin/依赖版本单一来源）
+├── settings.gradle.kts
+├── build.gradle.kts
+└── gradle/wrapper/
+```
+
+### 模块依赖
+
+- `app → core-a11y、core-image、core-script、feature-editor`
+- `feature-editor → core-image、core-script`
+- `core-script → core-image`；`core-script` 内部依赖 `quickjs-kt 1.1.4`（不向调用方暴露 quickjs 类型）
+- `:spikes:e2e-demo → core-a11y、core-image、core-script`（仅验证用，不被 `app` 依赖）
+- `:spikes:t10-demo → core-a11y`（仅 T10 真机验收用，不被 `app` 依赖；不申请任何 uses-permission）
+- `:spikes:t20-demo → core-a11y`（仅 T20 真机验收用，不被 `app` 依赖；不申请任何 uses-permission）
+- `:spikes:t21-demo → core-a11y`（仅 T21 真机验收用，不被 `app` 依赖；不申请任何 uses-permission）
+- `:spikes:quickjs-demo`、`:spikes:template-demo` **不被 `app` 依赖**，Spike 代码未进入产品模块
+- 产品代码包名 `com.scriptlite.app`；`minSdk 30`、`targetSdk 34`、`compileSdk 35`
+
+### Manifest 约束
+
+- `app/src/main/AndroidManifest.xml` 只声明：
+  - `android.permission.SYSTEM_ALERT_WINDOW`
+  - 无障碍服务 `com.scriptlite.a11y.ScriptAccessibilityService`（`BIND_ACCESSIBILITY_SERVICE` 权限保护，`exported=false`）
+- **不声明 `INTERNET`**；两个 Spike demo、e2e-demo、t10-demo、t20-demo 与 t21-demo 的 Manifest 同样不声明 `INTERNET`（e2e-demo、t10-demo、t20-demo 与 t21-demo 不申请任何 `uses-permission`）
+- 可用如下命令核对 merged manifest / APK 权限：
+
+```bash
+BT=~/Android/Sdk/build-tools/34.0.0
+$BT/aapt2 dump badging app/build/outputs/apk/debug/app-debug.apk | grep uses-permission
+rg -n "uses-permission|INTERNET" app/build/intermediates/merged_manifests/debug/processDebugManifest/AndroidManifest.xml
+```
+
+## 工具链
+
+| 项 | 版本 / 说明 |
+|---|---|
+| JDK | 构建使用 JDK 21（本机 `/home/laoban/Downloads/jdk21`；系统默认 `java` 可能为其他版本，命令中显式指定 `JAVA_HOME`）；`jvmTarget=17` |
+| Gradle Wrapper | `8.11.1`（`gradle/wrapper/gradle-wrapper.properties` 使用 Tencent 镜像；如网络可直连官方可改回 `services.gradle.org`） |
+| Android Gradle Plugin | `8.10.1`（`gradle/libs.versions.toml`） |
+| Kotlin | `2.4.21`（`gradle/libs.versions.toml`） |
+| Android SDK | `/home/laoban/Android/Sdk`（`local.properties` 中 `sdk.dir`，该文件不入库） |
+| quickjs-kt | `io.github.dokar3:quickjs-kt:1.1.4`（`gradle/libs.versions.toml`；`core-script` 与 quickjs-demo `withQjs` 使用） |
+| kotlinx-coroutines | `1.11.0`（`gradle/libs.versions.toml`） |
+| Python（仅素材再生成） | Pillow + numpy，见 `spikes/template-demo/tools/requirements.txt` |
+
+> 版本统一说明：AGP、Kotlin、quickjs-kt、coroutines 统一由 `gradle/libs.versions.toml` 管理，所有模块（含 spikes）通过 `alias(libs.plugins.*)` / `libs.*` 引用，无模块级版本覆盖；Gradle 版本只由 wrapper properties 维护。
+>
+> **兼容性注意（已记录，2026-12-21 确认维持当前组合）**：Kotlin 2.4.21 对 Gradle 8.11.1 构建时会打印 `Deprecated Gradle Version` 告警（`The used Gradle version (Gradle 8.11.1) is deprecated and will not be supported in future Kotlin Gradle Plugin releases.`）；当前可正常构建和真机运行，外部团队 CI 基线暂不作为本里程碑阻塞项。
+>
+> **后续升级路径**：不要只升级单个组件，需同步升级 **Gradle wrapper（`gradle/wrapper/gradle-wrapper.properties`）+ AGP（`gradle/libs.versions.toml`）**，然后全量回归：① 全部模块构建（`:app`、`:spikes:*`）与 version catalog 解析；② Manifest/权限检查（仍仅 `SYSTEM_ALERT_WINDOW` + 无障碍服务，无 `INTERNET`）；③ Spike 1/2 关键结果、E2E gate 与 T02/T03/T10 真机验收复跑。原计划 Gradle 8.14.3 / AGP 8.13.2 因网络无法稳定下载而未采用；后续网络条件允许时按上述路径升级，并同步更新本说明与 `docs/下一里程碑任务清单.md`。
+
+## 构建
+
+```bash
+# 产品骨架 + 正式模块 + 验证 demo
+JAVA_HOME=/home/laoban/Downloads/jdk21 ./gradlew \
+  :app:assembleDebug \
+  :spikes:e2e-demo:assembleDebug \
+  :spikes:t10-demo:assembleDebug \
+  :spikes:t20-demo:assembleDebug \
+  :spikes:quickjs-demo:assembleWithQjsDebug \
+  :spikes:quickjs-demo:assembleWithQjsRelease \
+  :spikes:quickjs-demo:assembleBaselineRelease \
+  :spikes:template-demo:assembleRelease
+```
+
+生成的 APK：
+
+- `app/build/outputs/apk/debug/app-debug.apk`
+- `spikes/e2e-demo/build/outputs/apk/debug/e2e-demo-debug.apk`
+- `spikes/t10-demo/build/outputs/apk/debug/t10-demo-debug.apk`
+- `spikes/t20-demo/build/outputs/apk/debug/t20-demo-debug.apk`
+- `spikes/quickjs-demo/build/outputs/apk/withQjs/release/quickjs-demo-withQjs-release.apk`
+- `spikes/quickjs-demo/build/outputs/apk/baseline/release/quickjs-demo-baseline-release.apk`
+- `spikes/template-demo/build/outputs/apk/release/template-demo-release.apk`
+
+两个 Spike 的 release 构建使用 debug keystore 签名以便 `adb install`，但 `isDebuggable=false`，用于真机性能/体积测量。
+
+## 正式模块用法
+
+### core-image：默认 NCC + threshold 0.90
+
+```kotlin
+// 同一模板反复查找时缓存 PreparedTemplate
+val prepared = TemplateMatcher.prepare(templateBitmap)
+val match = TemplateMatcher.findImage(
+    prepared = prepared,
+    source = screenshotBitmap,
+    region = Rect(0, 0, 1080, 1200), // region 必填；超出截图部分自动裁剪
+    config = TemplateMatchConfig(),  // 默认 TemplateAlgorithm.NCC, threshold = 0.90f
+)
+// match != null 时：match.x / match.y 为源截图绝对坐标（已含 region 偏移），match.score 为 Float
+// 可配置示例：TemplateMatchConfig(algorithm = TemplateAlgorithm.SAD, threshold = 0.95f)
+```
+
+- 算法实现来自 Spike 2 验证过的「由粗到精金字塔 + 最细层全像素精确校验」，未引入 OpenCV。
+- 纯色/平坦模板（NCC 方差为 0）返回 `null`；模板大于搜索区域返回 `null`；非法 threshold 或空 region 抛 `IllegalArgumentException`。
+- 预计算模板金字塔由 `prepare()` 完成，不计入单次查找。
+
+### core-script：quickjs-kt 封装
+
+```kotlin
+val engine = QuickJsScriptEngine() // 默认 timeout=1000ms，memoryLimit=8MiB
+try {
+    engine.defineFunction("log") { args -> logs += args.joinToString(" "); args.size }
+    val value = engine.evaluateInt("1 + 2") // 3
+    try {
+        engine.evaluateUnit("while(true){}", timeoutMs = 400)
+    } catch (e: ScriptTimeoutException) { /* 超时按类型识别 */ }
+} finally {
+    engine.close()
+}
+```
+
+- 可用：`evaluateInt / evaluateLong / evaluateDouble / evaluateBoolean / evaluateString / evaluateUnit`、`defineFunction`、`stop()`、`close()`。
+- 类型化异常（均继承 `ScriptException`，仅 `ScriptEngineClosedException` 为 `IllegalStateException`）：
+  - `ScriptStoppedException`：调用 `stop()` 主动停止
+  - `ScriptTimeoutException(timeoutMs)`：协程超时或实例级 `evaluationTimeoutMillis`
+  - `ScriptCancelledException`：调用方协程取消（非 stop/超时）
+  - `ScriptInterruptedException`：未配置超时且无 stop 标志的宿主中断
+  - `ScriptEvaluationException`：JS 语法/运行时错误、OOM（含 `stack/fileName/lineNumber/columnNumber` 字段，取自结构化属性而非解析 message）
+  - `ScriptInternalException`：非预期内部错误
+- 分类**不读取 message**（Spike 1 实测中断与超时 message 可能同为 `InternalError: stack overflow`）。
+- `stop()`、超时、OOM 后同一实例可继续复用；`close()` 后不可再调用。
+
+## T02 / T03：权限隐私骨架与基础页面框架
+
+- **T02**：`AndroidManifest.xml` 仅声明 `SYSTEM_ALERT_WINDOW` 与无障碍服务（无 `INTERNET`）；首次启动进入 `PrivacyActivity` 展示隐私说明与权限清单，必须点“同意并进入”才写入本地确认标记（`PrivacyPrefs`），拒绝则退出且不记录同意；关于页可随时再次查看隐私说明。
+- **T03**：`MainActivity` + 底部四页导航（首页 / 脚本 / 模板 / 关于），使用 Android Framework `Fragment` 实现，未引入新依赖；首页提供快捷入口，脚本页/模板页为占位（T60/T65 实现），关于页展示版本信息、权限清单与隐私入口；非首页按返回键回到首页。
+- 真机验收记录：`docs/evidence/T02-T03-真机验收.txt`，截图 `docs/evidence/T02-privacy-first-launch.png`、`T03-home.png`、`T03-scripts.png`、`T03-templates.png`、`T03-about.png`。
+
+## T20：截图正式封装与失败处理（真机验收 PASS）
+
+```kotlin
+// 正式异步接口：任意线程调用，回调始终在主线程恰好一次（取消且回调未送达除外）
+val request: ScreenshotRequest = ScreenshotProvider.capture(timeoutMs = 3_000L) { outcome ->
+    when (outcome) {
+        is ScreenshotOutcome.Success -> {
+            val bitmap = outcome.bitmap // ARGB_8888 软件 Bitmap，调用方负责 recycle()
+            bitmap.recycle()
+        }
+        is ScreenshotOutcome.Failure -> {
+            // outcome.error.code 复用 T10 AccessibilityErrorCode：
+            // NOT_CONNECTED / SCREENSHOT_CONFIG_INVALID / SCREENSHOT_TIMEOUT / SCREENSHOT_FAILED
+            // outcome.platformErrorCode 为 Android ERROR_TAKE_SCREENSHOT_* 原始值（仅诊断用）
+        }
+    }
+}
+// Activity/Fragment 销毁时可按需取消：request.cancel()
+
+// 兼容原同步接口：只能在后台线程调用（主线程调用抛 IllegalStateException）
+Thread { AccessibilityScreenshot.capture(timeoutMs = 2_000L) }.start()
+```
+
+- 接口边界：`ScreenshotProvider` 只负责“超时内拿到一张所有权明确的截图或统一错误”；缓存、TTL、`forceRefresh` 属于 T21，像素访问层属于 T22。
+- 线程/生命周期：进程级单例不持有 Activity；总超时从调用起算（含 350ms 节流排队）；系统回调与 Bitmap 转换在专用后台线程执行。
+- 失败保护：提交系统前拒绝未连接/配置无效/冷却期；系统 `onFailure`、转换失败、已提交后的超时计入连续失败；连续 3 次失败冷却 4s，期间直接返回 `SCREENSHOT_FAILED`；等待中断连立即以 `NOT_CONNECTED` 失败；成功/重连/断开重置。
+- 可观测：`ScriptAccessibilityService.snapshot()` 新增 `screenshotSuccessCount`、`screenshotFailureCount`、`screenshotConsecutiveFailures`、`screenshotCircuitOpenUntilElapsedMs`；`lastError`/`lastScreenshotError`/`AccessibilityLog` 同步记录。
+- 验收 demo：`:spikes:t20-demo`（Normal / Invalid / Timeout / Failure 四个服务，0 权限、无 `INTERNET`）；操作与预期见 [`spikes/t20-demo/README.md`](spikes/t20-demo/README.md)；Manifest 证据见 [`docs/evidence/T20-manifest-check.txt`](docs/evidence/T20-manifest-check.txt)。真机验收已于 2026-12-22 在 HONOR PPG-AN00 / Android 17 API 37 上完成（`RESULT: ALL PASS`），证据见 [`docs/evidence/T20-真机验收.txt`](docs/evidence/T20-真机验收.txt)、`docs/evidence/T20-states/*.json` 与 `docs/evidence/T20-*.png`：
+
+```bash
+JAVA_HOME=/home/laoban/Downloads/jdk21 ./gradlew :spikes:t20-demo:assembleDebug
+adb install -r spikes/t20-demo/build/outputs/apk/debug/t20-demo-debug.apk
+python3 spikes/t20-demo/verify_t20.py | tee docs/evidence/T20-真机验收.txt
+```
+
+- 真机关键结果：异步成功截图 `1264x2800`（68ms，主线程回调）；连续两次请求 `51ms / 415ms`（第二次等待 350ms 节流队列，未触发 `errorCode=3`）；配置无效缺 `canTakeScreenshot` → `SCREENSHOT_CONFIG_INVALID`；700ms 超时实际 701ms；等待回调期间服务断开 60s 请求 12459ms 内立即 `NOT_CONNECTED`（含设置页操作耗时）；`SecurityException` → `SCREENSHOT_CONFIG_INVALID`；`onFailure(6)` → `SCREENSHOT_FAILED`/`platformErrorCode=6`，连续 3 次后冷却期直接拒绝且不调用系统，4s 后允许探测；恢复后截图成功 `1264x2800`（56ms）；脚本结束已关闭全部 T20 测试服务（设备无残留启用服务）。
+
+## T21：截图缓存与频率限制（真机验收 PASS）
+
+```kotlin
+// 进程级单例，不持有 Activity/Context；任意线程调用，回调在主线程异步恰好一次
+val request: ScreenshotCacheRequest = ScreenshotCache.get(
+    forceRefresh = false,          // true 跳过 TTL 命中，直接刷新
+    timeoutMs = 3_000L,
+) { result ->
+    when (result) {
+        is ScreenshotCacheResult.Frame -> {
+            val frame = result.frame   // frame.bitmap 为只读借用，不得 recycle、仅在回调内有效
+            // frame.source: HIT / REFRESH / COALESCED / STALE_FALLBACK
+            // frame.stale / frame.refreshError / frame.refreshPlatformErrorCode
+            val owned = frame.copyBitmap() // 需跨回调/跨线程持有时复制，调用方负责 recycle
+            owned.recycle()
+        }
+        is ScreenshotCacheResult.Failure -> {
+            // result.error.code 复用 T10 AccessibilityErrorCode（NOT_CONNECTED / SCREENSHOT_CONFIG_INVALID / ...）
+            // result.platformErrorCode 为 Android 原始错误码（仅诊断用）
+        }
+    }
+}
+// 调用方取消：只取消本次回调；invalidate() 会清空并取消进行中刷新
+// request.cancel()
+// ScreenshotCache.invalidate("manual")
+// ScreenshotCache.configure(ttlMs = 400L, capacity = 1)
+// val snap = ScriptAccessibilityService.snapshot().screenshotCache
+```
+
+- 缓存策略：TTL 默认 `400ms`（与 T20 350ms 节流、平台约 333ms 限频对齐），容量默认 `1`、可配 `1..8`，`configure()` 动态调整（缩容立即淘汰回收）；并发未命中/强制刷新合并到同一 in-flight 刷新，只发起一次系统截图。
+- 频率衔接：缓存层**不另设限频**；所有系统截图一律经 T20 `ScreenshotProvider`，由 T20 统一做 350ms 串行节流、总超时、连续 3 次失败 4s 熔断冷却、统一错误码；缓存层只做 TTL 短路与请求合并。
+- 失效条件：显式 `invalidate(reason)`、服务断开（同步清空）、服务重连（清空）、服务不可截图（未连接/配置无效先清空再交给 T20 拒绝）、刷新失败且不可回退、容量淘汰。
+- 失败回退：刷新失败但缓存有旧帧且错误可回退（如 `onFailure` → `SCREENSHOT_FAILED`、超时）时返回旧帧（`STALE_FALLBACK`、`stale=true`，携带 `refreshError`/`refreshPlatformErrorCode`）；`NOT_CONNECTED`/配置无效不回退，直接 `Failure` 并清空。
+- Bitmap 内存管理：缓存帧的 `bitmap` 为只读借用；被替换/淘汰/失效/断连时由缓存回收，回调期间用引用计数延迟回收避免 use-after-recycle；跨回调持有用 `copyBitmap()`（调用方负责 recycle）；进程级单例不持有 Activity。
+- 可观测：`AccessibilityServiceSnapshot.screenshotCache`（`ScreenshotCacheSnapshot`）提供 TTL/容量/帧数/新鲜度/generation、命中/未命中/过期/失效/刷新成功失败/合并/回退/取消/淘汰/回收计数、`inFlight/pendingWaiters`、`lastInvalidateReason/lastRefreshError` 等；所有命中/失效/刷新/回退/淘汰/回收写 `AccessibilityLog`。
+- T22 边界：`ScreenshotCache` 只返回生命周期明确的截图帧或统一错误，不解析像素；T22 `PixelBuffer` 应在构造时从 `frame.bitmap` 一次性 `getPixels()` 复制到 `IntArray`、不持有 Bitmap。
+- 验收 demo：`:spikes:t21-demo`（`T21Service` + `T21Activity`，0 权限、无 `INTERNET`）；操作与预期见 [`spikes/t21-demo/README.md`](spikes/t21-demo/README.md)；Manifest 证据见 [`docs/evidence/T21-manifest-check.txt`](docs/evidence/T21-manifest-check.txt)。真机验收已于 2026-12-22 在 HONOR PPG-AN00 / Android 17 API 37 上完成（`RESULT: ALL PASS`），证据见 [`docs/evidence/T21-真机验收.txt`](docs/evidence/T21-真机验收.txt)、`docs/evidence/T21-states/*.json` 与 `docs/evidence/T21-*.png`：
+
+```bash
+JAVA_HOME=/home/laoban/Downloads/jdk21 ./gradlew :spikes:t21-demo:assembleDebug
+adb install -r spikes/t21-demo/build/outputs/apk/debug/t21-demo-debug.apk
+python3 spikes/t21-demo/verify_t21.py 2>&1 | tee docs/evidence/T21-真机验收.txt
+```
+
+- 真机关键结果：缓存命中不触发系统截图（`HIT`，gen=1，age=3ms，elapsed=4ms，`serviceCalls` 仅 +1）；TTL 过期后重新截图（gen 2→3，`expiredCount+1`，旧帧回收）；显式 `invalidate("manual")` 立即清空回收且不调用系统；并发 3 次 `forceRefresh` 合并为 1 次系统截图（`burst_2/3=COALESCED`，`coalescedCount+2`）；连续两次强制刷新经 T20 节流排队（44ms / 360ms，无 `errorCode=3`）；`capacity=2` 保留 2 帧并淘汰最旧帧，缩容 2→1 立即淘汰回收；`onFailure(6)` 失败回退旧帧（`STALE_FALLBACK`、`stale=true`、`refreshPlatformErrorCode=6`），关闭失败后恢复成功；无旧帧时连续 3 次失败进入 4s 冷却，第 4 次被 T20 直接拒绝（`SCREENSHOT_FAILED`，`platformErrorCode=None`，不调用系统），冷却到期后恢复成功；断连后缓存立即清空（`reason=service_disconnected:UNBOUND`，`recycledCount+1`），断连后获取返回 `NOT_CONNECTED` 且不回退旧帧；脚本结束已关闭全部 T21 测试服务（设备无残留启用服务）。
+
+## E2E 集成门槛验证（无障碍 + 找图 + 脚本）
+
+`:spikes:e2e-demo` 是验证专用 app（包名 `com.scriptlite.spike.e2e`，不声明任何权限 / INTERNET）。它绘制一个 120×120 目标图案，通过真实无障碍服务截图，再用 core-image 找图，并由 core-script 执行 JS 调用宿主绑定完成同一件事，最后校验坐标、分数、日志与异常分类。
+
+真机结果（HONOR PPG-AN00 / Android 17 API 37 / arm64-v8a，原始 JSON 见 `spikes/e2e-demo/results/e2e-result.json`）：
+
+| 检查 | 结果 |
+|---|---|
+| 无障碍服务连接 + `takeScreenshot` | ✅ 1264×2800，37 ms |
+| core-image 默认 NCC + 0.90 找图 | ✅ 命中 `(160,555)`，期望 `(160,555)`，score 1.0000，7 ms |
+| JS 脚本经宿主 `findImage` 绑定找图 | ✅ 返回 `(160,555)` score 0.99999，日志 `match 160 555 ...` 正常回传，脚本总耗时 6 ms |
+| `evaluateInt("1 + 2")` | ✅ 3 |
+| 超时分类 | ✅ `ScriptTimeoutException`，约 400 ms |
+| stop 分类与响应 | ✅ `ScriptStoppedException`，0.28 ms；复用 `6*7=42` |
+| JS 错误分类 | ✅ `ScriptEvaluationException`（lineNumber=1, fileName=script.js） |
+| 8 MiB 内存上限 | ✅ `ScriptEvaluationException`（OOM，34.84 ms）；复用 `1+1=2` |
+
+运行方式：
+
+```bash
+JAVA_HOME=/home/laoban/Downloads/jdk21 ./gradlew :spikes:e2e-demo:assembleDebug
+adb install -r spikes/e2e-demo/build/outputs/apk/debug/e2e-demo-debug.apk
+
+# 在手机“设置 → 无障碍 → 已下载的服务/下载服务”中手动开启 “ScriptLite E2E Gate”
+# （HONOR 设备用 adb settings put 修改会被系统恢复，必须经系统确认弹窗开启）
+adb shell am start -n com.scriptlite.spike.e2e/com.scriptlite.spike.e2e.E2EActivity
+adb pull /sdcard/Android/data/com.scriptlite.spike.e2e/files/e2e-result.json
+```
+
+> 说明：**已知限制（T52）**：gate 中的 `findImage` 宿主绑定暂时以 JSON 字符串跨 JS 边界、脚本内 `JSON.parse` 后使用；完整 T52 会提供标准 JS 对象返回，该限制已记入 `docs/下一里程碑任务清单.md`。gate 只为验证“无障碍服务连接 + 截图 + core-image + core-script”链路，不代表 T10~T14/T20 的全部业务能力。
+
+## 运行 Spike Demo
+
+### Spike 1：quickjs-demo
+
+```bash
+adb install -r spikes/quickjs-demo/build/outputs/apk/withQjs/release/quickjs-demo-withQjs-release.apk
+adb shell am start -n com.scriptlite.spike.quickjs.withqjs/com.scriptlite.spike.quickjs.MainActivity
+adb pull /sdcard/Android/data/com.scriptlite.spike.quickjs.withqjs/files/spike-quickjs-result.json
+```
+
+- 启动后自动在后台执行用例（evaluate、native ABI、协程取消、手动 interrupt、1000ms 实例超时、API 绑定、内存上限），界面显示结果并写 logcat（tag `SpikeQuickJS`）与 JSON 文件。
+- `baseline` 包只显示体积对照说明，不含 QuickJS。
+- 体积对比：`quickjs-demo-baseline-release.apk` 3,468,135 字节 vs `quickjs-demo-withQjs-release.apk` 7,394,068 字节。
+- 关键代码：`spikes/quickjs-demo/src/withQjs/kotlin/com/scriptlite/spike/quickjs/SpikeEngine.kt`
+
+### Spike 2：template-demo
+
+```bash
+adb install -r spikes/template-demo/build/outputs/apk/release/template-demo-release.apk
+adb shell am start -n com.scriptlite.spike.template/com.scriptlite.spike.template.MainActivity
+adb pull /sdcard/Android/data/com.scriptlite.spike.template/files/spike-template-output
+```
+
+- 启动后在后台线程把 assets 中 `materials/` 拷贝到应用私有目录，预热 2 轮后跑完 NCC / SAD × 6 阈值 × 133 个基准用例 + 44 个边界用例，共 2124 条记录。
+- 输出目录包含 `spike-template-result.json`、`spike-template-details.csv`、`spike-template-summary.md`。
+- 可复用基准入口：`spikes/template-demo/src/main/kotlin/com/scriptlite/spike/template/TemplateMatchingBenchmark.kt`；算法在 `Matchers.kt`；灰度与积分图输入在 `GrayImage.kt`。
+- 先粗后精检索：粗层积分图/对比度排序 + Cauchy–Schwarz 上界（NCC）或误差预算（SAD）召回候选，逐层 ±2px 细化，最细层全像素计算最终 score；不计 PNG 解码、灰度转换与模板预处理时间。
+- 素材为**程序化生成的 1080×1920 2D 游戏风格 UI**（12 张截图、37 个精确裁剪正模板、8 个负模板、4 组边界集），原因与限制见结果文档 §1.1；未使用 OpenCV。
+
+#### 重新生成素材（可选）
+
+```bash
+python3 -m pip install -r spikes/template-demo/tools/requirements.txt
+python3 spikes/template-demo/tools/generate_materials.py
+```
+
+脚本会重建 `spikes/template-demo/src/main/assets/materials/`（截图、模板、边界变体与 `ground_truth.json`）。字体默认读取 Noto CJK 与 Liberation Sans，缺失时会回退到系统可用字体，字形可能略有差异。
+
+## 当前阶段边界
+
+- 已完成 T01 工程骨架、两个 Spike、Spike 结论在 `core-image` / `core-script` 的固化、最小集成门槛验证，以及 M1 的 T02（权限与隐私说明骨架）/ T03（基础页面框架）/ **T10（正式 AccessibilityService 注册、配置、事件策略与异常路径）** / **T20（截图正式封装与失败处理，真机验收 ALL PASS）** / **T21（截图缓存与频率限制，真机验收 ALL PASS）**；`app` 的脚本页/模板页与 `feature-editor` 仍为最小占位。
+- `core-a11y` 现提供：正式 XML 配置（description、`typeWindowStateChanged|typeWindowContentChanged`、`feedbackGeneric`、`notificationTimeout=100`、可读窗口内容/手势/截图能力）；`ScriptAccessibilityService.snapshot()` 状态快照与 `AccessibilityErrorCode` 错误码；`AccessibilityEventPolicy` 事件策略（默认所有应用，可配包名白名单，1s 日志节流不丢事件）；`AccessibilityLog`（logcat + 最近 200 条内存日志）；T20 `ScreenshotProvider` 正式异步截图封装（主线程回调、总超时、350ms 串行节流、连续失败熔断、等待中断连立即失败）与同步兼容包装 `AccessibilityScreenshot.capture()`（保持原异常类型/日志兼容，新增 `AccessibilityConfigException`）；T21 `ScreenshotCache`（TTL/容量/显式失效/并发合并/失败回退/断连与重连清空/Bitmap 借用与延迟回收/可观测快照与日志，统一经 T20 节流与熔断）。T10 真机验收证据在 `docs/evidence/T10-真机验收.txt`、`docs/evidence/T10-manifest-check.txt`、`docs/evidence/T10-states/` 与 `docs/evidence/T10-*.png`；T20 真机验收证据在 `docs/evidence/T20-真机验收.txt`、`docs/evidence/T20-manifest-check.txt`、`docs/evidence/T20-states/` 与 `docs/evidence/T20-*.png`；T21 真机验收证据在 `docs/evidence/T21-真机验收.txt`、`docs/evidence/T21-manifest-check.txt`、`docs/evidence/T21-states/` 与 `docs/evidence/T21-*.png`。
+- **下一步 T22**（图像转换与像素访问层：Bitmap/RGBA，待用户确认后开始），随后 T23 完成最小纵向闭环，再扩展 T11/T12/T13/T14 等 P0-2；T52 之前，JS 边界的找图返回暂保留 JSON 字符串形态。
+- 没有引入 OpenCV；Spike demo 不被产品模块依赖；`core-script` 的 quickjs-kt 依赖来自正式选型而非 Spike 代码。
+- 产品包与所有验证 demo 均不声明 `INTERNET` 权限；验证期间仅在构建阶段联网拉取依赖。

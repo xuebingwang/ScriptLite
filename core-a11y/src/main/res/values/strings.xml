@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibility_service_description">ScriptLite 无障碍服务：用于读取当前界面内容、执行点击/滑动等操作，并在你主动运行脚本或找图时截取屏幕画面。所有数据仅保存在本机，应用不申请网络权限。</string>
+</resources>

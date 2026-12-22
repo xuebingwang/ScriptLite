@@ -1,0 +1,91 @@
+{
+  "timestamp": "2026-12-21 15:40:19 +0800",
+  "device": "HONOR PPG-AN00",
+  "androidSdk": 37,
+  "abi": "arm64-v8a",
+  "screenshot": {
+    "width": 1264,
+    "height": 2800,
+    "captureMs": 37
+  },
+  "region": [
+    0,
+    335,
+    500,
+    895
+  ],
+  "expected": {
+    "x": 160,
+    "y": 555
+  },
+  "templatePx": "120x120",
+  "directMatch": {
+    "x": 160,
+    "y": 555,
+    "score": 1,
+    "width": 120,
+    "height": 120
+  },
+  "scriptRaw": "{\"x\":160,\"y\":555,\"score\":0.9999914765357971,\"width\":120,\"height\":120}",
+  "scriptLogs": [
+    "match 160 555 0.9999914765357971"
+  ],
+  "script": {
+    "returned": {
+      "x": 160,
+      "y": 555,
+      "score": 0.9999914765357971,
+      "width": 120,
+      "height": 120
+    },
+    "logs": [
+      "match 160 555 0.9999914765357971"
+    ],
+    "costMs": 6
+  },
+  "checks": {
+    "serviceConnected": true,
+    "screenshotCaptured": true,
+    "screenshotMs": 37,
+    "templateDefaultNcc090": true,
+    "defaultAlgorithm": "NCC",
+    "defaultThreshold": 0.9,
+    "templateMatchMs": 7,
+    "quickJsVersion": "2026-06-04",
+    "engineDefaultTimeoutMs": 1000,
+    "engineDefaultMemoryLimitBytes": 8388608,
+    "scriptEvaluateIntOk": true,
+    "scriptFindImageOk": true,
+    "scriptLogOk": true,
+    "scriptCostMs": 6,
+    "scriptTimeoutTyped": {
+      "exceptionType": "ScriptTimeoutException",
+      "elapsedMs": 399.59,
+      "ok": true
+    },
+    "scriptStopTyped": {
+      "exceptionType": "ScriptStoppedException",
+      "elapsedMs": 0.28,
+      "ok": true
+    },
+    "scriptReuseAfterStop": true,
+    "scriptJsErrorTyped": {
+      "exceptionType": "ScriptEvaluationException",
+      "lineNumber": 1,
+      "fileName": "script.js",
+      "ok": true
+    },
+    "scriptMemoryLimitTyped": {
+      "exceptionType": "ScriptEvaluationException",
+      "elapsedMs": 34.84,
+      "memoryUsedBefore": 73476,
+      "memoryUsedAfter": 7414000,
+      "ok": true
+    },
+    "scriptReuseAfterOom": true,
+    "engineClosed": true
+  },
+  "errors": [],
+  "passed": true,
+  "directMatchSummary": "(160,555) score=0.9999915"
+}

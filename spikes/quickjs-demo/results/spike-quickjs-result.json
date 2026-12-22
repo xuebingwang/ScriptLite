@@ -1,0 +1,83 @@
+{
+  "available": true,
+  "device": "HONOR PPG-AN00",
+  "androidSdk": 37,
+  "abi": "arm64-v8a",
+  "libraryVersion": "1.1.4",
+  "quickJsVersion": "2026-06-04",
+  "passed": true,
+  "note": "",
+  "timestamp": "2026-12-21 14:58:24 +0800",
+  "cases": [
+    {
+      "id": "evaluate",
+      "name": "evaluate 1+2",
+      "passed": true,
+      "result": "通过",
+      "exceptionType": "—",
+      "elapsedMs": 4.904479,
+      "returnValue": "3",
+      "note": "QuickJS 2026-06-04; 返回值 3"
+    },
+    {
+      "id": "abi",
+      "name": "native 库加载 \/ ABI",
+      "passed": true,
+      "result": "通过",
+      "exceptionType": "—",
+      "elapsedMs": null,
+      "returnValue": "2026-06-04",
+      "note": "SUPPORTED_ABIS=arm64-v8a; libquickjs.so 已加载"
+    },
+    {
+      "id": "cancel",
+      "name": "while(true) + 协程取消",
+      "passed": true,
+      "result": "通过",
+      "exceptionType": "TimeoutCancellationException",
+      "elapsedMs": 0.270104,
+      "returnValue": "复用=42",
+      "note": "withTimeout(1000) 实测 1000.94 ms; 手动 cancel 异常=JobCancellationException; 取消响应=0.27 ms; 中断后复用 evaluate(6*7)=42"
+    },
+    {
+      "id": "interrupt",
+      "name": "while(true) + interruptEvaluation()",
+      "passed": true,
+      "result": "通过",
+      "exceptionType": "QuickJsInterruptedException",
+      "elapsedMs": 0.153229,
+      "returnValue": "复用=3",
+      "note": "中断响应=0.15 ms; 异常继承 QuickJsException=true; 中断后复用 evaluate(1+2)=3; message=InternalError: stack overflow"
+    },
+    {
+      "id": "timeout",
+      "name": "实例超时 1000ms",
+      "passed": true,
+      "result": "通过",
+      "exceptionType": "QuickJsInterruptedException",
+      "elapsedMs": 999.774792,
+      "returnValue": "复用=42",
+      "note": "evaluationTimeoutMillis=1000; 超时后复用 evaluate(21+21)=42; message=InternalError: stack overflow"
+    },
+    {
+      "id": "binding",
+      "name": "API 绑定 add(2,3) + 全局对象",
+      "passed": true,
+      "result": "通过",
+      "exceptionType": "—",
+      "elapsedMs": 0.171406,
+      "returnValue": "5",
+      "note": "host.add(2,3)=5; log 返回参数个数=2, Kotlin 收到日志=[hello quickjs]"
+    },
+    {
+      "id": "memory",
+      "name": "内存上限 API \/ 实测限制",
+      "passed": true,
+      "result": "API 有；限制生效",
+      "exceptionType": "QuickJsException",
+      "elapsedMs": 20.022813,
+      "returnValue": "复用=2",
+      "note": "memoryLimit(字段)=8388608; 初始 memoryUsedSize=71698; 触发后 memoryUsedSize=7412479; message=InternalError: out of memory     at <eval> (main.js:1:51) "
+    }
+  ]
+}
