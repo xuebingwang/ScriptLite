@@ -27,6 +27,8 @@ dependencies {
     implementation(project(":core-image"))
     implementation(project(":core-script"))
     implementation(project(":feature-editor"))
+    // 阶段 B：core-script 的 QuickJsScriptEngine 为 suspend API，:app 主线程协程需要 Main dispatcher。
+    implementation(libs.coroutines.android)
 }
 
 kotlin {

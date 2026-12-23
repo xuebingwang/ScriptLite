@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <item name="content_container" type="id" />
+    <item name="stageb_target_a" type="id" />
+    <item name="stageb_target_b" type="id" />
+    <item name="stageb_gesture_target" type="id" />
 </resources>

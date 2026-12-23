@@ -10,6 +10,7 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import com.scriptlite.a11y.AccessibilityServiceStatus
+import com.scriptlite.a11y.AccessibilityStatusMonitor
 import com.scriptlite.a11y.ScriptAccessibilityService
 
 /** T03 关于页：版本、权限清单、隐私说明入口。 */
@@ -89,11 +90,20 @@ class AboutFragment : Fragment() {
     }
 
     private fun accessibilityStatusText(): String {
+        val context = activity ?: return "已声明 · 当前状态未知"
         val snap = ScriptAccessibilityService.snapshot()
-        return when (snap.status) {
+        val guide = AccessibilityStatusMonitor.guide(context)
+        val recovery = AccessibilityStatusMonitor.recoveryState()
+        val base = when (snap.status) {
             AccessibilityServiceStatus.CONNECTED -> "已声明 · 当前已开启（CONNECTED）"
             AccessibilityServiceStatus.CONFIG_INVALID -> "已声明 · 当前配置不完整（CONFIG_INVALID）"
             AccessibilityServiceStatus.DISCONNECTED -> "已声明 · 当前未开启（可在首页前往开启）"
         }
+        val extra = when {
+            recovery.showDisconnectPrompt && recovery.prompt != null -> "断连提示：${recovery.prompt}"
+            recovery.recovered -> "连接已恢复（reconnectCount=${recovery.reconnectCount}）"
+            else -> "${guide.title}：${guide.message}"
+        }
+        return "$base · $extra"
     }
 }

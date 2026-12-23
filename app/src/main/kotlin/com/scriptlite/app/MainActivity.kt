@@ -26,7 +26,8 @@ class MainActivity : Activity() {
         const val TAB_ABOUT = 3
         private const val KEY_CURRENT_TAB = "current_tab"
 
-        private val TAB_LABELS = listOf("首页", "脚本", "模板", "关于")
+        /** 底部四页导航标签（阶段 B 自检页仅核对导航未被改动）。 */
+        val TAB_LABELS = listOf("首页", "脚本", "模板", "关于")
     }
 
     private var currentTab = TAB_HOME

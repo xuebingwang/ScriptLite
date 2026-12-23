@@ -28,7 +28,13 @@ sealed class GestureOutcome {
     ) : GestureOutcome()
 }
 
-/** 手势请求句柄，用于取消（取消后回调返回 [GestureOutcome.Failure] + GESTURE_CANCELLED）。 */
+/** 手势请求句柄，用于取消。
+ *
+ * 取消语义（重要）：[cancel] 只保证宿主回调最终收到 [GestureOutcome.Failure] 且错误码为
+ * [AccessibilityErrorCode.GESTURE_CANCELLED]（同时更新手势统计），并尽力阻止尚未派发的请求；
+ * 对于已经通过 `dispatchGesture` 派发到系统的在途手势，Android 没有直接取消 API，该手势仍可能继续完成。
+ * 调用方不应假设取消后系统动作一定未发生。
+ */
 class GestureRequest internal constructor(
     internal val id: Long,
     internal val type: GestureType,
@@ -38,6 +44,7 @@ class GestureRequest internal constructor(
     val isCancelled: Boolean
         get() = cancelled.get()
 
+    /** 请求取消；仅保证宿主回调/统计为 GESTURE_CANCELLED，已派发到系统的在途手势可能完成。 */
     fun cancel() {
         if (cancelled.compareAndSet(false, true)) {
             AccessibilityGestureExecutor.cancelRequest(id)
@@ -53,6 +60,8 @@ class GestureRequest internal constructor(
  * - 参数非法（坐标 NaN/Infinity、duration<=0、timeout<=0）同步抛 [IllegalArgumentException]；
  * - 服务未连接 -> NOT_CONNECTED；配置缺少手势能力 -> GESTURE_CONFIG_INVALID；系统拒绝 -> GESTURE_FAILED；
  *   onCancelled 或宿主 cancel -> GESTURE_CANCELLED；回调超时 -> GESTURE_TIMEOUT；
+ * - 取消语义：`GestureRequest.cancel()` 只保证宿主回调与统计为 GESTURE_CANCELLED，已派发到系统的在途手势
+ *   可能继续完成（Android 无直接取消系统手势的 API）；
  * - 结果同步记录到 [AccessibilityServiceSnapshot.gesture] 与 [AccessibilityLog]。
  */
 object AccessibilityGestureExecutor {

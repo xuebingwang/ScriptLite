@@ -15,7 +15,8 @@
 
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -35,6 +36,11 @@
         <!-- T27 图色性能与区域约束验收页：真实帧分段耗时/P95/区域约束/NCC@0.90 复核，仅由应用内部启动。 -->
         <activity
             android:name=".T27Activity"
+            android:exported="false" />
+
+        <!-- 阶段 B 完整自检页：T11/T14 状态引导与恢复 → 截图 → PixelBuffer → 找图/找色 → T12 节点读取 → T13 手势 → core-script。 -->
+        <activity
+            android:name=".StageBActivity"
             android:exported="false" />
 
         <!-- T01 只做服务声明与最小骨架，事件处理等 T10 业务不在本阶段实现。 -->
