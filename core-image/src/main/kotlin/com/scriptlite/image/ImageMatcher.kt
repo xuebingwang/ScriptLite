@@ -31,6 +31,8 @@ class ImageSearchStats {
     var coarseCandidates: Long = 0L
     var pruned: Long = 0L
     var refinedPositions: Long = 0L
+    var maxScanPixels: Long = 0L
+    var rejected: Boolean = false
     var parameterError: String? = null
 
     val elapsedMs: Double
@@ -49,6 +51,8 @@ class ImageSearchStats {
         coarseCandidates = 0L
         pruned = 0L
         refinedPositions = 0L
+        maxScanPixels = 0L
+        rejected = false
         parameterError = null
     }
 
@@ -57,7 +61,7 @@ class ImageSearchStats {
             "searchedRegion=$searchedRegion, searchedPixels=$searchedPixels, template=${templateWidth}x$templateHeight, " +
             "hitCount=$hitCount, bestScore=$bestScore, algorithm=$algorithm, threshold=$threshold, " +
             "coarseCandidates=$coarseCandidates, pruned=$pruned, refinedPositions=$refinedPositions, " +
-            "parameterError=$parameterError)"
+            "maxScanPixels=$maxScanPixels, rejected=$rejected, parameterError=$parameterError)"
 }
 
 /**
@@ -116,23 +120,30 @@ object ImageMatcher {
         region: Rect,
         config: TemplateMatchConfig = TemplateMatchConfig(),
         stats: ImageSearchStats? = null,
+        limits: RegionLimitConfig = RegionLimitConfig(),
     ): ImageMatch? {
         val prepared = try {
             prepare(template)
         } catch (e: IllegalArgumentException) {
-            recordPrepareFailure(stats, config, e)
+            recordPrepareFailure(stats, config, limits, e)
             throw e
         } catch (e: IllegalStateException) {
-            recordPrepareFailure(stats, config, e)
+            recordPrepareFailure(stats, config, limits, e)
             throw e
         }
-        return findImage(prepared, source, region, config, stats)
+        return findImage(prepared, source, region, config, stats, limits)
     }
 
-    private fun recordPrepareFailure(stats: ImageSearchStats?, config: TemplateMatchConfig, e: RuntimeException) {
+    private fun recordPrepareFailure(
+        stats: ImageSearchStats?,
+        config: TemplateMatchConfig,
+        limits: RegionLimitConfig,
+        e: RuntimeException,
+    ) {
         stats?.reset()
         stats?.algorithm = config.algorithm
         stats?.threshold = config.threshold
+        stats?.maxScanPixels = limits.maxScanPixels
         stats?.parameterError = e.message ?: e.toString()
     }
 
@@ -154,10 +165,12 @@ object ImageMatcher {
         region: Rect,
         config: TemplateMatchConfig = TemplateMatchConfig(),
         stats: ImageSearchStats? = null,
+        limits: RegionLimitConfig = RegionLimitConfig(),
     ): ImageMatch? {
         stats?.reset()
         stats?.algorithm = config.algorithm
         stats?.threshold = config.threshold
+        stats?.maxScanPixels = limits.maxScanPixels
         val startNanos = System.nanoTime()
         try {
             if (prepared == null) {
@@ -166,6 +179,7 @@ object ImageMatcher {
             stats?.templateWidth = prepared.width
             stats?.templateHeight = prepared.height
             validateConfig(config)?.let { fail(stats, it) }
+            RegionConstraints.validateLimits(limits)?.let { fail(stats, it) }
 
             val clipped = try {
                 source.clipRegion(region)
@@ -175,6 +189,10 @@ object ImageMatcher {
             } catch (e: IllegalStateException) {
                 stats?.parameterError = e.message ?: e.toString()
                 throw e
+            }
+            RegionConstraints.validateClipped(clipped, limits)?.let { message ->
+                stats?.rejected = true
+                fail(stats, message)
             }
             stats?.searchedRegion = Rect(clipped)
             stats?.searchedPixels = clipped.width().toLong() * clipped.height()

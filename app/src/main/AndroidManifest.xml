@@ -32,6 +32,11 @@
             android:name=".ProductCheckActivity"
             android:exported="false" />
 
+        <!-- T27 图色性能与区域约束验收页：真实帧分段耗时/P95/区域约束/NCC@0.90 复核，仅由应用内部启动。 -->
+        <activity
+            android:name=".T27Activity"
+            android:exported="false" />
+
         <!-- T01 只做服务声明与最小骨架，事件处理等 T10 业务不在本阶段实现。 -->
         <service
             android:name="com.scriptlite.a11y.ScriptAccessibilityService"

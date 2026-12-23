@@ -56,6 +56,10 @@ class HomeFragment : Fragment() {
                 startActivity(Intent(context, ProductCheckActivity::class.java))
             })
             addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(1, context.dp(8)) })
+            addView(context.horizontalButton("打开性能与区域约束页", primary = false) {
+                startActivity(Intent(context, T27Activity::class.java))
+            })
+            addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(1, context.dp(8)) })
             addView(context.horizontalButton("去开启无障碍设置", primary = false) {
                 startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             })

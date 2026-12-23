@@ -75,6 +75,10 @@ class ColorSearchStats {
     var scannedPixels: Long = 0L
     var hitCount: Int = 0
     var searchedRegion: Rect? = null
+    var maxScanPixels: Long = 0L
+    var maxResults: Int = 0
+    var resultLimitReached: Boolean = false
+    var rejected: Boolean = false
     var parameterError: String? = null
 
     val elapsedMs: Double
@@ -85,13 +89,18 @@ class ColorSearchStats {
         scannedPixels = 0L
         hitCount = 0
         searchedRegion = null
+        maxScanPixels = 0L
+        maxResults = 0
+        resultLimitReached = false
+        rejected = false
         parameterError = null
     }
 
     override fun toString(): String =
         "ColorSearchStats(elapsedMs=${"%.3f".format(java.util.Locale.US, elapsedMs)}, " +
             "scannedPixels=$scannedPixels, hitCount=$hitCount, " +
-            "searchedRegion=$searchedRegion, parameterError=$parameterError)"
+            "searchedRegion=$searchedRegion, maxScanPixels=$maxScanPixels, maxResults=$maxResults, " +
+            "resultLimitReached=$resultLimitReached, rejected=$rejected, parameterError=$parameterError)"
 }
 
 /**
@@ -158,12 +167,14 @@ object ColorMatcher {
         region: Rect,
         threshold: Int = DEFAULT_THRESHOLD,
         stats: ColorSearchStats? = null,
+        limits: RegionLimitConfig = RegionLimitConfig(),
     ): MatchPoint? = findColor(
         buffer = buffer,
         color = color,
         region = region,
         config = ColorMatchConfig(ColorMatchAlgorithm.CHANNEL_TOLERANCE, threshold.toDouble()),
         stats = stats,
+        limits = limits,
     )
 
     /**
@@ -179,7 +190,8 @@ object ColorMatcher {
         region: Rect,
         config: ColorMatchConfig,
         stats: ColorSearchStats? = null,
-    ): MatchPoint? = scan(buffer, color, region, config, maxResults = 1, stats = stats).firstOrNull()
+        limits: RegionLimitConfig = RegionLimitConfig(),
+    ): MatchPoint? = scan(buffer, color, region, config, maxResults = 1, stats = stats, limits = limits).firstOrNull()
 
     /**
      * 在 [buffer] 的 [region] 内查找**所有**与 [color] 匹配的像素（行优先顺序，支持多结果扩展）。
@@ -198,6 +210,7 @@ object ColorMatcher {
         threshold: Int = DEFAULT_THRESHOLD,
         maxResults: Int = DEFAULT_MAX_RESULTS,
         stats: ColorSearchStats? = null,
+        limits: RegionLimitConfig = RegionLimitConfig(),
     ): List<MatchPoint> = findAllColors(
         buffer = buffer,
         color = color,
@@ -205,6 +218,7 @@ object ColorMatcher {
         config = ColorMatchConfig(ColorMatchAlgorithm.CHANNEL_TOLERANCE, threshold.toDouble()),
         maxResults = maxResults,
         stats = stats,
+        limits = limits,
     )
 
     /**
@@ -220,7 +234,8 @@ object ColorMatcher {
         config: ColorMatchConfig,
         maxResults: Int = DEFAULT_MAX_RESULTS,
         stats: ColorSearchStats? = null,
-    ): List<MatchPoint> = scan(buffer, color, region, config, maxResults, stats)
+        limits: RegionLimitConfig = RegionLimitConfig(),
+    ): List<MatchPoint> = scan(buffer, color, region, config, maxResults, stats, limits)
 
     /**
      * 单像素匹配判断（供 T24 偏移点校验等复用）；alpha 忽略，config 语义与 [findColor] 一致。
@@ -336,12 +351,16 @@ object ColorMatcher {
         config: ColorMatchConfig,
         maxResults: Int,
         stats: ColorSearchStats?,
+        limits: RegionLimitConfig,
     ): List<MatchPoint> {
         stats?.reset()
+        stats?.maxScanPixels = limits.maxScanPixels
+        stats?.maxResults = maxResults
         val startNanos = System.nanoTime()
         try {
             validateConfig(config)?.let { fail(stats, it) }
             if (maxResults < 0) fail(stats, "maxResults 不能为负: $maxResults")
+            RegionConstraints.validateLimits(limits)?.let { fail(stats, it) }
 
             val clipped = try {
                 buffer.clipRegion(region)
@@ -351,6 +370,10 @@ object ColorMatcher {
             } catch (e: IllegalStateException) {
                 stats?.parameterError = e.message ?: e.toString()
                 throw e
+            }
+            RegionConstraints.validateClipped(clipped, limits)?.let { message ->
+                stats?.rejected = true
+                fail(stats, message)
             }
             stats?.searchedRegion = Rect(clipped)
 
@@ -443,6 +466,7 @@ object ColorMatcher {
 
             stats?.scannedPixels = scanned
             stats?.hitCount = out.size
+            stats?.resultLimitReached = maxResults > 0 && out.size >= maxResults
             return out
         } finally {
             stats?.elapsedNanos = System.nanoTime() - startNanos
