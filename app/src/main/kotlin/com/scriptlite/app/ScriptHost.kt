@@ -1,0 +1,545 @@
+package com.scriptlite.app
+
+import android.content.Context
+import android.graphics.BitmapFactory
+import android.graphics.Rect
+import com.scriptlite.a11y.AccessibilityGestureExecutor
+import com.scriptlite.a11y.AccessibilityNodeReader
+import com.scriptlite.a11y.AccessibilityNodeSnapshot
+import com.scriptlite.a11y.GestureOutcome
+import com.scriptlite.a11y.GestureRequest
+import com.scriptlite.a11y.NodeReadLimits
+import com.scriptlite.a11y.NodeReadResult
+import com.scriptlite.a11y.ScreenshotCache
+import com.scriptlite.a11y.ScreenshotCacheResult
+import com.scriptlite.a11y.ScriptAccessibilityService
+import com.scriptlite.image.ColorMatcher
+import com.scriptlite.image.ColorSearchStats
+import com.scriptlite.image.ImageMatch
+import com.scriptlite.image.ImageMatcher
+import com.scriptlite.image.ImageSearchStats
+import com.scriptlite.image.PixelBuffer
+import com.scriptlite.image.PixelBufferCache
+import com.scriptlite.image.PreparedTemplate
+import com.scriptlite.image.RegionLimitConfig
+import com.scriptlite.image.TemplateMatchConfig
+import com.scriptlite.script.QuickJsScriptEngine
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.coroutines.resume
+import kotlin.coroutines.suspendCoroutine
+
+/**
+ * M3 脚本宿主绑定层：把 `core-script`（脚本执行）、`core-image`（模板匹配）、`core-a11y`（截图/节点/手势）
+ * 串成脚本可直接调用的全局 API。
+ *
+ * 设计约束（见 `docs/T52-findImage-JS对象返回-接口设计.md`）：
+ * - 绑定实现放在 `:app`，**不下沉到 `core-script`**；`QuickJsScriptEngine.defineFunction` 签名不变；
+ * - `findImage` 返回**标准 JS 对象**（稳定字段 `x/y/width/height/score` + 扩展字段 stats），
+ *   `findImageJson` 保留为兼容别名（返回 JSON 字符串），T52 收口后移除；
+ * - 模板名**统一含扩展名**，只在本地 `templates/` 根目录解析；
+ * - 坐标语义、错误码、默认 NCC@0.90 与既有 `core-image`/`core-a11y` 完全一致。
+ *
+ * **跨边界编码**：quickjs-kt 的 Kotlin→JS 转换对 `Map`/`List` 不会带出键值（实测返回空对象），
+ * 因此结构化结果统一以 **JSON 字符串**从宿主绑定返回，再由 [PRELUDE] 里的 JS `JSON.parse`
+ * 还原成真正的 JS 对象/数组——脚本侧拿到的仍是标准 JS 对象，且脚本自己**不需要** `JSON.parse`。
+ * 标量（`Int`/`Boolean`/`String`）直接返回。
+ *
+ * 错误传递：宿主返回 `{"__err": "CODE: message"}` 信封，[PRELUDE] 统一 `throw new Error(...)`,
+ * 从而由 `core-script` 现有分类落到 `ScriptEvaluationException`（避免 Kotlin 异常跨 JNI 丢失类型与消息）。
+ *
+ * 线程模型：脚本在 `QuickJsScriptEngine` 的后台 dispatcher 上同步执行，宿主绑定内的截图/手势等待
+ * 用 `CountDownLatch` 阻塞**脚本线程**，回调固定投递到主线程，主线程不被阻塞。
+ */
+class ScriptHost(
+    private val context: Context,
+    private val onLog: (String) -> Unit,
+) {
+
+    companion object {
+        private const val FRAME_TIMEOUT_MS = 4_000L
+        private const val FRAME_WAIT_GRACE_MS = 1_000L
+        private const val GESTURE_TIMEOUT_MS = 2_000L
+        private const val GESTURE_WAIT_GRACE_MS = 800L
+        private const val NODE_MAX_RESULTS = 50
+        private const val NODE_MAX_RESULTS_CAP = 500
+
+        /** 宿主错误信封的键名（由 [PRELUDE] 转成 `Error`）。 */
+        private const val ERR_KEY = "__err"
+
+        /**
+         * 注入到引擎的 JS 前导：把 `__sl_*` 宿主绑定包装成脚本可见的全局 API。
+         * 结构化结果在此 `JSON.parse` 成标准 JS 对象/数组；错误信封统一 `throw new Error(...)`。
+         */
+        val PRELUDE: String = """
+            function __slDecode(raw) {
+                if (raw === null || raw === undefined) { return null; }
+                var obj = JSON.parse(raw);
+                if (obj && obj.__err) { throw new Error(obj.__err); }
+                return obj;
+            }
+            function log() { return __sl_log.apply(null, arguments); }
+            function isConnected() { return __sl_isConnected(); }
+            function screenSize() { return __slDecode(__sl_screenSize()); }
+            function capture() { return __slDecode(__sl_capture()); }
+            function findImage(templateName, region, options) { return __slDecode(__sl_findImage(templateName, region, options)); }
+            function findColor(color, region, options) { return __slDecode(__sl_findColor(color, region, options)); }
+            function findNodes(selector) { return __slDecode(__sl_findNodes(selector)); }
+            function findImageJson(templateName, region, options) {
+                var raw = __sl_findImageJson(templateName, region, options);
+                if (raw === null || raw === undefined) { return null; }
+                var obj = JSON.parse(raw);
+                if (obj && obj.__err) { throw new Error(obj.__err); }
+                return raw;
+            }
+            function click(x, y) { return __slDecode(__sl_click(x, y)); }
+            function swipe(x1, y1, x2, y2, durationMs) { return __slDecode(__sl_swipe(x1, y1, x2, y2, durationMs)); }
+            function longPress(x, y, durationMs) { return __slDecode(__sl_longPress(x, y, durationMs)); }
+        """.trimIndent()
+    }
+
+    private val pixelCache = PixelBufferCache()
+    private val templates = HashMap<String, PreparedTemplate>()
+
+    @Volatile
+    private var buffer: PixelBuffer? = null
+
+    /** 脚本执行前取一帧截图并复制为 [PixelBuffer]；返回 `null` 表示成功，否则为错误文本。 */
+    suspend fun begin(): String? = withContext(Dispatchers.Default) {
+        captureBlocking()[ERR_KEY] as? String
+    }
+
+    /** 脚本执行后释放像素缓存、模板缓存与截图缓存。 */
+    fun end() {
+        buffer = null
+        templates.clear()
+        runCatching { pixelCache.invalidate() }
+        runCatching { ScreenshotCache.invalidate("script_finished") }
+    }
+
+    /** 注册宿主绑定（必须在 evaluate 之前调用）。 */
+    fun bind(engine: QuickJsScriptEngine) {
+        engine.defineFunction("__sl_log") { args ->
+            val message = args.joinToString(" ") { it?.toString() ?: "null" }
+            onLog(message)
+            args.size
+        }
+
+        engine.defineFunction("__sl_isConnected") { ScriptAccessibilityService.isConnected }
+
+        engine.defineFunction("__sl_screenSize") { buffer?.let { encode(sizeOf(it)) } }
+
+        engine.defineFunction("__sl_capture") { encode(captureBlocking()) }
+
+        engine.defineFunction("__sl_findImage") { args -> encode(findImage(args)) }
+
+        // T52 兼容别名：与 findImage 同一实现，但保留 JSON 字符串形态（T52 收口后移除）。
+        engine.defineFunction("__sl_findImageJson") { args -> encode(findImage(args)) }
+
+        engine.defineFunction("__sl_findColor") { args ->
+            val color = parseColor(args.getOrNull(0))
+                ?: return@defineFunction encode(err("INVALID_ARGUMENT", "color 需要 #RRGGBB / 0xRRGGBB 字符串或整数"))
+            val region = asMap(args.getOrNull(1))
+            val options = asMap(args.getOrNull(2))
+            encode(findColor(color, region, options))
+        }
+
+        engine.defineFunction("__sl_click") { args ->
+            val x = args.getOrNull(0)?.let { asDouble(it) }
+            val y = args.getOrNull(1)?.let { asDouble(it) }
+            encode(
+                if (x == null || y == null) {
+                    err("INVALID_ARGUMENT", "click(x, y) 需要两个有限数字")
+                } else {
+                    runGesture { cb -> AccessibilityGestureExecutor.click(x.toFloat(), y.toFloat(), GESTURE_TIMEOUT_MS, cb) }
+                },
+            )
+        }
+
+        engine.defineFunction("__sl_swipe") { args ->
+            val x1 = args.getOrNull(0)?.let { asDouble(it) }
+            val y1 = args.getOrNull(1)?.let { asDouble(it) }
+            val x2 = args.getOrNull(2)?.let { asDouble(it) }
+            val y2 = args.getOrNull(3)?.let { asDouble(it) }
+            val duration = args.getOrNull(4)?.let { asLong(it) }
+            encode(
+                when {
+                    x1 == null || y1 == null || x2 == null || y2 == null ->
+                        err("INVALID_ARGUMENT", "swipe(x1, y1, x2, y2, durationMs?) 需要四个有限数字")
+                    duration != null && duration <= 0L ->
+                        err("INVALID_ARGUMENT", "swipe durationMs 必须大于 0")
+                    else -> {
+                        val d = duration ?: AccessibilityGestureExecutor.DEFAULT_SWIPE_DURATION_MS
+                        runGesture { cb ->
+                            AccessibilityGestureExecutor.swipe(
+                                x1.toFloat(), y1.toFloat(), x2.toFloat(), y2.toFloat(),
+                                durationMs = d, timeoutMs = GESTURE_TIMEOUT_MS, callback = cb,
+                            )
+                        }
+                    }
+                },
+            )
+        }
+
+        engine.defineFunction("__sl_longPress") { args ->
+            val x = args.getOrNull(0)?.let { asDouble(it) }
+            val y = args.getOrNull(1)?.let { asDouble(it) }
+            val duration = args.getOrNull(2)?.let { asLong(it) }
+            encode(
+                when {
+                    x == null || y == null ->
+                        err("INVALID_ARGUMENT", "longPress(x, y, durationMs?) 需要两个有限数字")
+                    duration != null && duration < 0L ->
+                        err("INVALID_ARGUMENT", "longPress durationMs 不能为负")
+                    else -> {
+                        val d = duration ?: AccessibilityGestureExecutor.DEFAULT_LONG_PRESS_DURATION_MS
+                        runGesture { cb ->
+                            AccessibilityGestureExecutor.longPress(
+                                x.toFloat(), y.toFloat(),
+                                durationMs = d, timeoutMs = GESTURE_TIMEOUT_MS, callback = cb,
+                            )
+                        }
+                    }
+                },
+            )
+        }
+
+        engine.defineFunction("__sl_findNodes") { args -> encode(findNodes(asMap(args.getOrNull(0)))) }
+    }
+
+    // ------------------------------------------------------------------
+    // findImage（T52：脚本侧拿到标准 JS 对象）
+    // ------------------------------------------------------------------
+
+    private fun findImage(args: Array<Any?>): Map<String, Any?>? {
+        val region = asMap(args.getOrNull(1))
+        val options = asMap(args.getOrNull(2))
+        val rect = rectOf(region)
+            ?: return err("INVALID_REGION", "region 需要 {x, y, width, height} 四个有限整数")
+        val threshold = options?.get("threshold")?.let { asDouble(it) }?.toFloat()
+            ?: ImageMatcher.DEFAULT_THRESHOLD
+
+        if (!ScriptAccessibilityService.isConnected) {
+            return err("NOT_CONNECTED", "无障碍服务未连接，无法截图与找图")
+        }
+        val source = buffer ?: return err("FRAME_UNAVAILABLE", "没有可用截图帧，请先调用 capture()")
+        val prepared = when (val t = loadTemplate(args.getOrNull(0))) {
+            is PreparedTemplate -> t
+            is TemplateLoadError -> return err(t.code, t.message)
+            else -> return err("TEMPLATE_NOT_FOUND", "模板未找到")
+        }
+
+        return try {
+            val stats = ImageSearchStats()
+            val match = ImageMatcher.findImage(
+                prepared, source, rect, TemplateMatchConfig(threshold = threshold), stats, RegionLimitConfig(),
+            ) ?: return null
+            matchObject(match, stats)
+        } catch (e: IllegalArgumentException) {
+            err("INVALID_ARGUMENT", e.message ?: "找图参数非法")
+        } catch (e: IllegalStateException) {
+            err("FRAME_UNAVAILABLE", e.message ?: "像素缓冲不可用")
+        }
+    }
+
+    private fun matchObject(match: ImageMatch, stats: ImageSearchStats): Map<String, Any?> {
+        val region = stats.searchedRegion
+        return linkedMapOf(
+            // 稳定字段
+            "x" to match.x,
+            "y" to match.y,
+            "width" to match.width,
+            "height" to match.height,
+            "score" to match.score.toDouble(),
+            // 扩展字段（stats）
+            "region" to linkedMapOf<String, Any?>(
+                "x" to (region?.left ?: 0),
+                "y" to (region?.top ?: 0),
+                "width" to (region?.width() ?: 0),
+                "height" to (region?.height() ?: 0),
+            ),
+            "algorithm" to (stats.algorithm?.name ?: "NCC"),
+            "threshold" to stats.threshold.toDouble(),
+            "elapsedMs" to stats.elapsedMs,
+            "searchedPixels" to stats.searchedPixels,
+        )
+    }
+
+    /**
+     * 按含扩展名的模板名在本地 `templates/` 根目录解析并缓存预处理结果。
+     * 未命中返回 [TemplateLoadError]（由调用方转成错误信封）。
+     */
+    private fun loadTemplate(name: Any?): Any? {
+        if (name !is String) {
+            return TemplateLoadError("INVALID_ARGUMENT", "templateName 必须是字符串（含扩展名，如 preview.png）")
+        }
+        if (name.isBlank()) return TemplateLoadError("INVALID_ARGUMENT", "templateName 不能为空")
+        if (name.contains('/') || name.contains('\\') || name.contains("..")) {
+            return TemplateLoadError("INVALID_ARGUMENT", "templateName 不能包含路径分隔符：$name")
+        }
+        templates[name]?.let { return it }
+        // 与列表扫描同源：在所有本地根目录的 templates/ 下解析（外部私有目录优先，其次内部目录）。
+        val file = LocalLibrary.roots(context)
+            .map { root -> File(File(root, LocalLibrary.TEMPLATES_DIR), name) }
+            .firstOrNull { it.isFile && LocalLibrary.isUnderRoots(context, it) }
+            ?: return TemplateLoadError("TEMPLATE_NOT_FOUND", name)
+        val bitmap = BitmapFactory.decodeFile(file.absolutePath)
+            ?: return TemplateLoadError("TEMPLATE_DECODE_FAILED", name)
+        val prepared = try {
+            ImageMatcher.prepare(bitmap)
+        } catch (t: Throwable) {
+            return TemplateLoadError("TEMPLATE_PREPARE_FAILED", "$name: ${t.message ?: t::class.java.simpleName}")
+        } finally {
+            bitmap.recycle()
+        }
+        templates[name] = prepared
+        return prepared
+    }
+
+    // ------------------------------------------------------------------
+    // findColor
+    // ------------------------------------------------------------------
+
+    private fun findColor(color: Int, region: Map<*, *>?, options: Map<*, *>?): Map<String, Any?>? {
+        val rect = rectOf(region)
+            ?: return err("INVALID_REGION", "region 需要 {x, y, width, height} 四个有限整数")
+        val threshold = options?.get("threshold")?.let { asLong(it) }?.toInt()
+            ?: ColorMatcher.DEFAULT_THRESHOLD
+
+        if (!ScriptAccessibilityService.isConnected) {
+            return err("NOT_CONNECTED", "无障碍服务未连接，无法截图与找色")
+        }
+        val source = buffer ?: return err("FRAME_UNAVAILABLE", "没有可用截图帧，请先调用 capture()")
+
+        return try {
+            val stats = ColorSearchStats()
+            val hit = ColorMatcher.findColor(source, color, rect, threshold, stats, RegionLimitConfig())
+                ?: return null
+            val searched = stats.searchedRegion
+            linkedMapOf(
+                // 稳定字段
+                "x" to hit.x,
+                "y" to hit.y,
+                "score" to hit.score.toDouble(),
+                // 扩展字段（stats）
+                "color" to String.format(java.util.Locale.ROOT, "#%06X", color),
+                "threshold" to threshold,
+                "region" to linkedMapOf<String, Any?>(
+                    "x" to (searched?.left ?: 0),
+                    "y" to (searched?.top ?: 0),
+                    "width" to (searched?.width() ?: 0),
+                    "height" to (searched?.height() ?: 0),
+                ),
+                "elapsedMs" to stats.elapsedMs,
+                "scannedPixels" to stats.scannedPixels,
+            )
+        } catch (e: IllegalArgumentException) {
+            err("INVALID_ARGUMENT", e.message ?: "找色参数非法")
+        } catch (e: IllegalStateException) {
+            err("FRAME_UNAVAILABLE", e.message ?: "像素缓冲不可用")
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 手势（T13）与节点读取（T12）
+    // ------------------------------------------------------------------
+
+    private fun runGesture(start: ((GestureOutcome) -> Unit) -> GestureRequest): Map<String, Any?> {
+        val latch = CountDownLatch(1)
+        val outcome = AtomicReference<GestureOutcome>()
+        val request = try {
+            start {
+                outcome.set(it)
+                latch.countDown()
+            }
+        } catch (e: IllegalArgumentException) {
+            return err("INVALID_ARGUMENT", e.message ?: "手势参数非法")
+        }
+        val delivered = latch.await(GESTURE_TIMEOUT_MS + GESTURE_WAIT_GRACE_MS, TimeUnit.MILLISECONDS)
+        if (!delivered) {
+            runCatching { request.cancel() }
+            return err("GESTURE_TIMEOUT", "手势等待超时（${GESTURE_TIMEOUT_MS}ms）")
+        }
+        return when (val o = outcome.get()) {
+            is GestureOutcome.Success -> linkedMapOf(
+                "ok" to true,
+                "type" to o.type.name,
+                "elapsedMs" to o.elapsedMs,
+            )
+            is GestureOutcome.Failure -> linkedMapOf(
+                "ok" to false,
+                "error" to "${o.error.code}: ${o.error.message}",
+                "cancelled" to o.cancelled,
+                "timedOut" to o.timedOut,
+            )
+            null -> err("GESTURE_TIMEOUT", "手势未回调")
+        }
+    }
+
+    private fun findNodes(selector: Map<*, *>?): Map<String, Any?> {
+        if (!ScriptAccessibilityService.isConnected) {
+            return err("NOT_CONNECTED", "无障碍服务未连接，无法读取节点")
+        }
+        val limits = NodeReadLimits(
+            maxDepth = (selector?.get("maxDepth")?.let { asLong(it) }?.toInt()) ?: NodeReadLimits.DEFAULT_MAX_DEPTH,
+            maxNodes = (selector?.get("maxNodes")?.let { asLong(it) }?.toInt()) ?: NodeReadLimits.DEFAULT_MAX_NODES,
+        )
+        val maxResults = (selector?.get("maxResults")?.let { asLong(it) }?.toInt() ?: NODE_MAX_RESULTS)
+            .coerceIn(1, NODE_MAX_RESULTS_CAP)
+
+        return try {
+            when (val result = AccessibilityNodeReader.readActiveWindow(limits)) {
+                is NodeReadResult.Success -> {
+                    val flat = AccessibilityNodeReader.flatten(result.root)
+                    val matched = flat.asSequence()
+                        .filter { node -> matchesSelector(node, selector) }
+                        .take(maxResults)
+                        .map { nodeObject(it) }
+                        .toList()
+                    linkedMapOf(
+                        "ok" to true,
+                        "nodes" to matched,
+                        "nodeCount" to result.stats.nodeCount,
+                        "truncated" to result.stats.truncated,
+                    )
+                }
+                is NodeReadResult.Failure -> err(result.errorCode.name, result.message)
+            }
+        } catch (e: IllegalArgumentException) {
+            err("INVALID_ARGUMENT", e.message ?: "节点读取参数非法")
+        } catch (t: Throwable) {
+            err("NODE_READ_FAILED", t.message ?: "节点读取失败")
+        }
+    }
+
+    private fun matchesSelector(node: AccessibilityNodeSnapshot, selector: Map<*, *>?): Boolean {
+        if (selector == null) return true
+        (selector["text"] as? String)?.let { if (node.text != it) return false }
+        (selector["textContains"] as? String)?.let { if (node.text?.contains(it) != true) return false }
+        (selector["viewId"] as? String)?.let { if (node.viewId != it) return false }
+        (selector["desc"] as? String)?.let { if (node.description != it) return false }
+        (selector["className"] as? String)?.let { if (node.className != it) return false }
+        (selector["clickable"] as? Boolean)?.let { if (node.clickable != it) return false }
+        return true
+    }
+
+    private fun nodeObject(node: AccessibilityNodeSnapshot): Map<String, Any?> {
+        val b = node.boundsInScreen
+        return linkedMapOf(
+            "text" to (node.text ?: ""),
+            "viewId" to (node.viewId ?: ""),
+            "desc" to (node.description ?: ""),
+            "className" to (node.className ?: ""),
+            "packageName" to (node.packageName ?: ""),
+            "bounds" to linkedMapOf<String, Any?>(
+                "x" to (b?.left ?: 0),
+                "y" to (b?.top ?: 0),
+                "width" to (b?.width() ?: 0),
+                "height" to (b?.height() ?: 0),
+            ),
+            "clickable" to node.clickable,
+            "enabled" to node.enabled,
+            "visibleToUser" to node.visibleToUser,
+        )
+    }
+
+    // ------------------------------------------------------------------
+    // 截图帧获取（阻塞脚本线程，回调固定在主线程）
+    // ------------------------------------------------------------------
+
+    private fun captureBlocking(): Map<String, Any?> {
+        if (!ScriptAccessibilityService.isConnected) {
+            return err("NOT_CONNECTED", "无障碍服务未连接，无法截图")
+        }
+        val latch = CountDownLatch(1)
+        val ref = AtomicReference<Map<String, Any?>>()
+        ScreenshotCache.get(forceRefresh = true, timeoutMs = FRAME_TIMEOUT_MS) { result ->
+            ref.set(
+                when (result) {
+                    is ScreenshotCacheResult.Frame -> {
+                        val acquired = runCatching {
+                            pixelCache.acquire(result.frame.generation, result.frame.bitmap)
+                        }.getOrNull()
+                        if (acquired == null) {
+                            err("FRAME_ACQUIRE_FAILED", "截图帧复制为像素缓冲失败")
+                        } else {
+                            buffer = acquired
+                            sizeOf(acquired)
+                        }
+                    }
+                    is ScreenshotCacheResult.Failure ->
+                        err(result.error.code.name, result.error.message ?: "截图失败")
+                },
+            )
+            latch.countDown()
+        }
+        val delivered = latch.await(FRAME_TIMEOUT_MS + FRAME_WAIT_GRACE_MS, TimeUnit.MILLISECONDS)
+        if (!delivered) return err("SCREENSHOT_TIMEOUT", "截图等待超时（${FRAME_TIMEOUT_MS}ms）")
+        return ref.get() ?: err("SCREENSHOT_TIMEOUT", "截图未回调")
+    }
+
+    // ------------------------------------------------------------------
+    // 参数、编码与转换小工具
+    // ------------------------------------------------------------------
+
+    private fun err(code: String, message: String): Map<String, Any?> =
+        linkedMapOf(ERR_KEY to "$code: $message")
+
+    /** 结构化结果统一编码成 JSON 字符串（quickjs-kt 对 Kotlin Map 的键值不会带出，故走 JSON 通路）。 */
+    private fun encode(value: Map<String, Any?>?): String? = value?.let { toJson(it).toString() }
+
+    private fun sizeOf(pixelBuffer: PixelBuffer): Map<String, Any?> =
+        linkedMapOf("width" to pixelBuffer.width, "height" to pixelBuffer.height)
+
+    private fun asMap(value: Any?): Map<*, *>? = value as? Map<*, *>
+
+    private fun asDouble(value: Any?): Double? = when (value) {
+        is Number -> value.toDouble()
+        is String -> value.toDoubleOrNull()
+        else -> null
+    }?.takeIf { it.isFinite() }
+
+    private fun asLong(value: Any?): Long? = asDouble(value)?.toLong()
+
+    private fun rectOf(region: Map<*, *>?): Rect? {
+        if (region == null) return null
+        val x = asDouble(region["x"]) ?: return null
+        val y = asDouble(region["y"]) ?: return null
+        val w = asDouble(region["width"]) ?: return null
+        val h = asDouble(region["height"]) ?: return null
+        if (!x.isFinite() || !y.isFinite() || !w.isFinite() || !h.isFinite()) return null
+        val left = x.toInt()
+        val top = y.toInt()
+        val width = w.toInt()
+        val height = h.toInt()
+        if (width <= 0 || height <= 0) return null
+        return Rect(left, top, left + width, top + height)
+    }
+
+    private fun parseColor(value: Any?): Int? = when (value) {
+        is Number -> value.toInt()
+        is String -> {
+            val t = value.trim().removePrefix("#").removePrefix("0x").removePrefix("0X")
+            if (t.length == 6 && t.matches(Regex("[0-9a-fA-F]{6}"))) t.toInt(16) else null
+        }
+        else -> null
+    }
+
+    /** 把嵌套 Map/List 转成 JSONObject/JSONArray。 */
+    private fun toJson(value: Any?): Any? = when (value) {
+        is Map<*, *> -> JSONObject().also { out ->
+            value.forEach { (k, v) -> out.put(k.toString(), toJson(v)) }
+        }
+        is List<*> -> JSONArray().also { out -> value.forEach { out.put(toJson(it)) } }
+        else -> value
+    }
+}
+
+/** 模板解析失败的内部载体（错误码 + 消息）。 */
+private class TemplateLoadError(val code: String, val message: String)

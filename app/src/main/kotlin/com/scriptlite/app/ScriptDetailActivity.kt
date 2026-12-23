@@ -15,21 +15,24 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Collections
 
 /**
- * M2 脚本详情 / 执行入口：展示本地脚本文件信息与内容预览，并可直接执行。
+ * M2/M3 脚本详情 / 执行入口：展示本地脚本文件信息与内容预览，并可直接执行。
  *
- * 执行复用 `core-script` 的 [QuickJsScriptEngine]（suspend API + 主线程回调），
- * 只提供最小宿主绑定 `log(...)`；选择器/图色/操作等完整 API 桥属于 T52。
+ * 执行复用 `core-script` 的 [QuickJsScriptEngine]（suspend API + 后台求值），
+ * 宿主能力由 [ScriptHost] 注入（`log` / `isConnected` / `capture` / `findImage` /
+ * `findImageJson` / `findColor` / `click` / `swipe` / `longPress` / `findNodes`），
+ * 从而把脚本执行、模板匹配与无障碍能力串成可用调用链（M3）。
  */
 class ScriptDetailActivity : Activity() {
 
     companion object {
         const val EXTRA_PATH = "script_path"
         private const val PREVIEW_LINES = 60
-        private const val TIMEOUT_MS = 5_000L
+        private const val TIMEOUT_MS = 20_000L
     }
 
     private lateinit var statusText: TextView
@@ -125,7 +128,7 @@ class ScriptDetailActivity : Activity() {
         running = true
         runButton.isEnabled = false
         runButton.alpha = 0.6f
-        statusText.text = "状态：执行中…"
+        statusText.text = "状态：准备截图帧…"
         logText.text = "日志：-"
 
         val source = LocalLibrary.readText(file)
@@ -136,29 +139,48 @@ class ScriptDetailActivity : Activity() {
         val runnableSource = source + "\n;void 0;\n"
 
         scope.launch {
-            val engine = QuickJsScriptEngine(ScriptEngineConfig(evaluationTimeoutMillis = TIMEOUT_MS))
-            engine.defineFunction("log") { args ->
-                logs += args.joinToString(" ") { it?.toString() ?: "null" }
-                args.size
-            }
+            val host = ScriptHost(this@ScriptDetailActivity) { message -> logs += message }
+            var statusLine = "状态：执行失败（未知错误）"
             try {
-                engine.evaluateUnit(runnableSource, fileName = file.name, timeoutMs = TIMEOUT_MS)
-                statusText.text = "状态：执行完成（超时上限 ${TIMEOUT_MS}ms）"
-            } catch (e: ScriptException) {
-                statusText.text = "状态：执行失败（${e::class.simpleName}）：${e.message}"
-            } catch (t: Throwable) {
-                statusText.text = "状态：执行失败（${t::class.simpleName}）：${t.message}"
-            } finally {
-                runCatching { engine.close() }
-                logText.text = if (logs.isEmpty()) {
-                    "日志：（脚本没有输出日志）"
-                } else {
-                    "日志：\n" + logs.joinToString("\n")
+                // 脚本求值必须在后台线程：quickjs-kt 的 evaluate 在调用者协程上下文执行，
+                // 而宿主绑定会等待投递到主线程的截图/手势回调，若在主线程求值会互相等待导致超时。
+                statusLine = withContext(Dispatchers.Default) {
+                    val engine = QuickJsScriptEngine(ScriptEngineConfig(evaluationTimeoutMillis = TIMEOUT_MS))
+                    var beginError: String? = null
+                    try {
+                        // 1) 取一帧截图并复制为 PixelBuffer（服务未连接时立即返回错误，不阻塞）
+                        beginError = host.begin()
+                        // 2) 注入宿主绑定 + JS 前导（把 __sl_* 包装成脚本可见 API）
+                        host.bind(engine)
+                        engine.evaluateUnit(ScriptHost.PRELUDE, fileName = "prelude.js", timeoutMs = TIMEOUT_MS)
+                        // 3) 执行用户脚本
+                        engine.evaluateUnit(runnableSource, fileName = file.name, timeoutMs = TIMEOUT_MS)
+                        if (beginError == null) {
+                            "状态：执行完成（超时上限 ${TIMEOUT_MS}ms）"
+                        } else {
+                            "状态：执行完成（超时上限 ${TIMEOUT_MS}ms）\n提示：截图帧不可用（$beginError）"
+                        }
+                    } catch (e: ScriptException) {
+                        "状态：执行失败（${e::class.simpleName}）：${e.message}"
+                    } catch (t: Throwable) {
+                        "状态：执行失败（${t::class.simpleName}）：${t.message}"
+                    } finally {
+                        runCatching { host.end() }
+                        runCatching { engine.close() }
+                    }
                 }
-                running = false
-                runButton.isEnabled = true
-                runButton.alpha = 1f
+            } catch (t: Throwable) {
+                statusLine = "状态：执行失败（${t::class.simpleName}）：${t.message}"
             }
+            statusText.text = statusLine
+            logText.text = if (logs.isEmpty()) {
+                "日志：（脚本没有输出日志）"
+            } else {
+                "日志：\n" + logs.joinToString("\n")
+            }
+            running = false
+            runButton.isEnabled = true
+            runButton.alpha = 1f
         }
     }
 }

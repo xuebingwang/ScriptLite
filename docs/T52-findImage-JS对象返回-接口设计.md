@@ -1,8 +1,19 @@
-# T52 接口设计：`findImage` 返回标准 JS 对象（设计稿，待确认）
+# T52 接口设计：`findImage` 返回标准 JS 对象（已确认）
 
-> 状态：**设计先行，未改实现**。本文档只给出接口设计与兼容策略；
-> `core-script` 的 JS 边界、`core-image` 的返回类型均保持现状，等确认后再落地。
+> 状态：**设计已确认（2026-12-23），按本文档落地**。`core-script` 的 `defineFunction` 签名与
+> `core-image` 的返回类型/坐标语义/错误码/默认 NCC@0.90 **均不改动**；实现放在 `:app` 的脚本宿主绑定层。
 > 关联任务：T52（API 桥：选择器/图色/操作/日志/stop）、T51（脚本生命周期）。
+
+## 0. 已确认决定（2026-12-23）
+
+| # | 决定项 | 结论 |
+|---|---|---|
+| 1 | region 入参形态 | **对象** `{x, y, width, height}` |
+| 2 | 模板入参 | **本地模板名，统一含扩展名**（见 §3.1，本文档写死） |
+| 3 | 返回字段 | **稳定字段 `x/y/width/height/score`**；stats 类字段先全部返回，但标注稳定/扩展 |
+| 4 | `findImageJson` 兼容别名 | **保留一个版本周期**，T52 收口后移除 |
+| 5 | 绑定实现位置 | **`:app` 脚本宿主绑定层**，不沉到 `core-script` |
+
 
 ## 1. 背景与现状
 
@@ -52,6 +63,15 @@ log("match", r.x, r.y, r.score);
 
 ## 3. JS 侧字段（返回对象 schema）
 
+### 3.1 模板名：统一**含扩展名**（写死）
+
+- `templateName` = 本地 `templates/` 目录下的**完整文件名，含扩展名**，例如 `"preview.png"`、`"btn_start.jpg"`。
+- 大小写按文件系统实际（Android 应用私有目录区分大小写）；不接受路径分隔符、不接受 `../`，
+  宿主只在 `templates/` 根目录下解析（`LocalLibrary.isUnderRoots` 同源校验）。
+- 不提供"省略扩展名"的歧义写法：`"a.png"` 与 `"a.jpg"` 是两个不同模板。
+- 找不到文件时同步抛错，错误码 `TEMPLATE_NOT_FOUND`。
+
+
 `findImage` 命中返回对象，未命中返回 `null`：
 
 ```js
@@ -62,6 +82,8 @@ log(m.x, m.y, m.score);
 
 命中对象字段（与 `core-image` 的 `ImageMatch` + `ImageSearchStats` 对齐，不发明新语义）：
 
+**稳定字段（stable，跨版本保证不改名、不移除）：**
+
 | 字段 | 类型 | 含义 | 来源 |
 |---|---|---|---|
 | `x` | number | 命中点左上角 **源图绝对坐标** X | `ImageMatch.x` |
@@ -69,6 +91,11 @@ log(m.x, m.y, m.score);
 | `width` | number | 模板宽度（px） | `ImageMatch.width` |
 | `height` | number | 模板高度（px） | `ImageMatch.height` |
 | `score` | number | 相似度分数（0..1） | `ImageMatch.score` |
+
+**扩展字段（extension，当前版本返回，后续可能增删/改名，脚本请勿依赖其存在）：**
+
+| 字段 | 类型 | 含义 | 来源 |
+|---|---|---|---|
 | `region` | object | 实际搜索区域 `{x, y, width, height}`（已按图像边界裁剪） | `ImageSearchStats.searchedRegion` |
 | `algorithm` | string | `"NCC"`（默认，保持 NCC@0.90） | `ImageSearchStats.algorithm` |
 | `threshold` | number | 本次使用的阈值（默认 0.90） | `ImageSearchStats.threshold` |
@@ -85,10 +112,10 @@ log(m.x, m.y, m.score);
 
 ## 4. 宿主绑定签名（Kotlin）
 
-### 4.1 模板入参形态（推荐）
+### 4.1 模板入参形态（已确认：对象 region + 含扩展名模板名）
 
-模板以**本地模板名**传入（对应 `templates/` 目录文件名，不含扩展名或含扩展名由宿主归一化），
-区域与选项用 JS 对象，宿主从 `Array<Any?>` 解析：
+模板以**本地模板名（含扩展名，见 §3.1）**传入，region/选项用 JS 对象，宿主从 `Array<Any?>` 解析。
+绑定实现放在 `:app` 的 `ScriptHost`（脚本宿主绑定层），**不沉到 `core-script`**：
 
 ```kotlin
 // 推荐签名（对象入参）
@@ -150,22 +177,22 @@ var m = findImage("btn_start", 60, 503, 228, 641, 0.9);
 |---|---|---|---|
 | 现状（已交付） | 返回 **JSON 字符串** | `JSON.parse(findImage(...))` | gate 与阶段 B 已按此验收；**保持不动** |
 | 阶段二（本次设计目标） | 返回 **标准 JS 对象** | `findImage(...).x` | 同时保留 `findImageJson(...)` 返回 JSON 字符串的别名，供旧脚本过渡 |
-| 阶段三（T52 收口） | 仅返回对象 | `findImage(...).x` | 移除 `findImageJson`，`docs/下一里程碑任务清单.md` 的“T52 已知限制”条目同步删除 |
+| 阶段三（T52 收口） | 仅返回对象 | `findImage(...).x` | **保留一个版本周期后**移除 `findImageJson`，`docs/下一里程碑任务清单.md` 的“T52 已知限制”条目同步删除 |
 
 迁移要点：
 
 1. 旧脚本把 `JSON.parse(findImage(...))` 改为直接 `findImage(...)`；
 2. 需要字符串时用 `JSON.stringify(findImage(...))`（标准 JS 对象可直接序列化）；
 3. 未命中的 `null` 语义不变，脚本无需改判空逻辑；
-4. 若脚本依赖 `findImageJson`，在阶段二仍然可用，阶段三前给出一个版本的告警日志。
+4. 若脚本依赖 `findImageJson`，在阶段二仍然可用，**保留一个版本周期**（阶段三 T52 收口时移除），移除前给出告警日志。
 
-## 6. 待确认问题（需要你拍板后再动实现）
+## 6. 落地范围（已确认）
 
-1. **region 入参形态**：对象 `{x,y,width,height}`（推荐，语义清晰）还是四个数字参数（贴近现状）？
-2. **模板入参**：本地模板名（推荐，配合 T65 模板管理）还是文件绝对路径？是否需要同时支持已注册模板 id？
-3. **返回字段范围**：只返回坐标 + 分数（最小），还是包含 `region/algorithm/threshold/elapsedMs/searchedPixels`（推荐，可观测）？
-4. **兼容别名**：是否保留 `findImageJson`？保留多久（建议一个版本）？
-5. **落地位置**：绑定实现放在 `:app` 侧（当前 StageB/e2e 的做法）还是沉到 `core-script` 提供通用 `defineImageBindings(...)`？
-
-> 确认后我会按本文档修改 `core-script` 边界与 `:app` 绑定实现，并补真机验收；
+- 改动位置：`app/src/main/kotlin/com/scriptlite/app/ScriptHost.kt`（脚本宿主绑定层），
+  经 `ScriptDetailActivity` 在执行脚本时注入；**不改 `core-script`**、不改 `core-image`。
+- 脚本可见 API（由 `:app` 注册）：`log` / `isConnected` / `screenSize` / `capture` /
+  `findImage` / `findImageJson` / `findColor` / `click` / `swipe` / `longPress` / `findNodes`。
+- 错误传递：宿主绑定返回错误信封，`:app` 注入的 JS 前导（prelude）统一 `throw new Error(code + ": " + message)`，
+  从而由 `core-script` 现有分类落到 `ScriptEvaluationException`（保持本文档 §3 的错误语义）。
+- 真机验收：`scripts/verify_app_M3.py`，证据 `docs/evidence/app-M3-*`。
 > 在你确认前，`core-script` 与 JS 边界保持现状不变。
