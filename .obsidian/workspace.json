@@ -13,12 +13,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "docs/下一里程碑任务清单.md",
+                "file": "docs/开发任务清单 WBS.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "下一里程碑任务清单"
+              "title": "开发任务清单 WBS"
             }
           }
         ]
@@ -99,7 +99,7 @@
             "state": {
               "type": "backlink",
               "state": {
-                "file": "docs/下一里程碑任务清单.md",
+                "file": "docs/开发任务清单 WBS.md",
                 "collapseAll": false,
                 "extraContext": false,
                 "sortOrder": "alphabetical",
@@ -118,7 +118,7 @@
             "state": {
               "type": "outgoing-link",
               "state": {
-                "file": "docs/下一里程碑任务清单.md",
+                "file": "docs/开发任务清单 WBS.md",
                 "linksCollapsed": false,
                 "unlinkedCollapsed": true
               },
@@ -161,7 +161,7 @@
             "state": {
               "type": "outline",
               "state": {
-                "file": "docs/下一里程碑任务清单.md",
+                "file": "docs/开发任务清单 WBS.md",
                 "followCursor": false,
                 "showSearch": false,
                 "searchQuery": ""
@@ -190,40 +190,40 @@
   },
   "active": "6ef226a2d911dee0",
   "lastOpenFiles": [
-    "docs/evidence/T23-disconnected.png",
-    "docs/evidence/T23-states/04-disconnected.json",
-    "docs/evidence/T23-frame-flow-status.png",
-    "spikes/t23-demo/build/intermediates/project_dex_archive/debug/dexBuilderDebug/out/com/scriptlite/spike/t23/T23Activity.dex",
-    "spikes/t23-demo/build/tmp/kotlin-classes/debug/META-INF/ScriptLite.spikes_t23-demo_debug.kotlin_module",
-    "spikes/t23-demo/build/tmp/kotlin-classes/debug/com/scriptlite/spike/t23/T23Activity$Companion$CheckRecord.class",
-    "spikes/t23-demo/build/tmp/kotlin-classes/debug/com/scriptlite/spike/t23/T23Activity$Companion.class",
-    "spikes/t23-demo/build/tmp/kotlin-classes/debug/com/scriptlite/spike/t23/T23Activity.class",
-    "docs/evidence/T23-states/03-frame-flow.json",
-    "docs/evidence/T23-connected.png",
-    "docs/evidence/T23-states/02-connected.json",
-    "docs/evidence/T23-self-tests-status.png",
-    "docs/evidence/T23-self-tests.png",
-    "spikes/t23-demo/build/intermediates/dex/debug/mergeProjectDexDebug/15/classes.dex",
-    "docs/evidence/T23-states/01-self-tests.json",
-    "spikes/t23-demo/README.md",
-    "docs/开发任务清单 WBS.md",
-    "spikes/t22-demo/README.md",
-    "docs/evidence/T22-disconnected.png",
-    "docs/evidence/T22-frame-flow-status.png",
-    "docs/QuickJS API桥_ 图色引擎详细设计_测试用例清单.md",
-    "docs/evidence/T22-connected.png",
-    "docs/evidence/T22-self-tests-status.png",
-    "docs/evidence/T22-self-tests.png",
-    "docs/evidence/T21-disconnected-status.png",
-    "spikes/t21-demo/README.md",
-    "docs/下一里程碑任务清单.md",
-    "spikes/t20-demo/README.md",
+    "docs/evidence/T25-states/03-frame-flow.json",
+    "docs/evidence/T25-disconnected.png",
+    "docs/evidence/T25-states/04-disconnected.json",
+    "docs/evidence/T25-frame-flow-status.png",
+    "spikes/t25-demo/build/intermediates/project_dex_archive/debug/dexBuilderDebug/out/com/scriptlite/spike/t25/T25Activity.dex",
+    "spikes/t25-demo/build/intermediates/project_dex_archive/debug/dexBuilderDebug/out/com/scriptlite/spike/t25/T25Activity$Companion.dex",
+    "spikes/t25-demo/build/kotlin/compileDebugKotlin/cacheable/dirty-sources.txt",
+    "spikes/t25-demo/build/tmp/kotlin-classes/debug/META-INF/ScriptLite.spikes_t25-demo_debug.kotlin_module",
+    "spikes/t25-demo/build/tmp/kotlin-classes/debug/com/scriptlite/spike/t25/T25Activity$Companion$CheckRecord.class",
+    "spikes/t25-demo/build/tmp/kotlin-classes/debug/com/scriptlite/spike/t25/T25Activity$Companion.class",
+    "spikes/t25-demo/build/tmp/kotlin-classes/debug/com/scriptlite/spike/t25/T25Activity.class",
+    "docs/evidence/T25-states/01-self-tests.json",
     "README.md",
+    "docs/evidence/T25-connected.png",
+    "docs/evidence/T25-self-tests-status.png",
+    "docs/evidence/T25-self-tests.png",
+    "spikes/t25-demo/README.md",
+    "docs/evidence/T23-disconnected.png",
+    "docs/evidence/T23-connected.png",
+    "docs/evidence/T23-frame-flow-status.png",
+    "docs/evidence/T23-self-tests.png",
+    "docs/evidence/T23-self-tests-status.png",
+    "docs/技术方案与接口定义 v0.4.md",
+    "docs/开发任务清单 WBS.md",
+    "docs/验证文档.md",
+    "docs/下一里程碑任务清单.md",
+    "spikes/t23-demo/README.md",
+    "spikes/t22-demo/README.md",
+    "docs/QuickJS API桥_ 图色引擎详细设计_测试用例清单.md",
+    "spikes/t21-demo/README.md",
+    "spikes/t20-demo/README.md",
     "SPIKE-quickjs-result.md",
     "SPIKE-template-matching-result.md",
     "docs/ScriptLite需求文档.md",
-    "spikes/template-demo/results/spike-template-summary.md",
-    "docs/验证文档.md",
-    "docs/技术方案与接口定义 v0.4.md"
+    "spikes/template-demo/results/spike-template-summary.md"
   ]
 }

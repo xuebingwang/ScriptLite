@@ -27,6 +27,11 @@
             android:name=".PrivacyActivity"
             android:exported="false" />
 
+        <!-- T25 产品内自检页：无障碍状态 → 截图 → 找图/找色链路，仅由应用内部启动。 -->
+        <activity
+            android:name=".ProductCheckActivity"
+            android:exported="false" />
+
         <!-- T01 只做服务声明与最小骨架，事件处理等 T10 业务不在本阶段实现。 -->
         <service
             android:name="com.scriptlite.a11y.ScriptAccessibilityService"

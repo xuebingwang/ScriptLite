@@ -43,3 +43,6 @@ include(":spikes:t22-demo")
 
 // T23 findColor region/threshold acceptance demo (verification-only, not a dependency of :app).
 include(":spikes:t23-demo")
+
+// T25 findImage product integration acceptance demo (verification-only, not a dependency of :app).
+include(":spikes:t25-demo")

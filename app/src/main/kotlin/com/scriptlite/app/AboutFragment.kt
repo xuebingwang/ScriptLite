@@ -9,6 +9,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import com.scriptlite.a11y.AccessibilityServiceStatus
+import com.scriptlite.a11y.ScriptAccessibilityService
 
 /** T03 关于页：版本、权限清单、隐私说明入口。 */
 class AboutFragment : Fragment() {
@@ -52,7 +54,7 @@ class AboutFragment : Fragment() {
                 context.permissionRow(
                     "无障碍服务",
                     "BIND_ACCESSIBILITY_SERVICE（系统绑定）：读取界面、执行手势与截图",
-                    "已声明 · 开启状态与引导将在 T11 接入",
+                    accessibilityStatusText(),
                 ),
             )
             addView(
@@ -83,6 +85,15 @@ class AboutFragment : Fragment() {
             isFillViewport = true
             setBackgroundColor(Palette.background)
             addView(page)
+        }
+    }
+
+    private fun accessibilityStatusText(): String {
+        val snap = ScriptAccessibilityService.snapshot()
+        return when (snap.status) {
+            AccessibilityServiceStatus.CONNECTED -> "已声明 · 当前已开启（CONNECTED）"
+            AccessibilityServiceStatus.CONFIG_INVALID -> "已声明 · 当前配置不完整（CONFIG_INVALID）"
+            AccessibilityServiceStatus.DISCONNECTED -> "已声明 · 当前未开启（可在首页前往开启）"
         }
     }
 }

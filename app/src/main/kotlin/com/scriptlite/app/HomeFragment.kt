@@ -4,14 +4,20 @@ import android.app.Fragment
 import android.content.Intent
 import android.graphics.Typeface
 import android.os.Bundle
+import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.TextView
+import com.scriptlite.a11y.AccessibilityServiceStatus
+import com.scriptlite.a11y.ScriptAccessibilityService
 
-/** T03 首页：产品简介与四个页面的快捷入口。 */
+/** T03 首页：产品简介、无障碍状态与引导、产品自检入口与四个页面的快捷入口。 */
 class HomeFragment : Fragment() {
+
+    private var accessibilityStatusView: TextView? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -31,14 +37,28 @@ class HomeFragment : Fragment() {
 
         page.addView(context.card().apply {
             addView(context.sectionTitle("当前状态"))
-            addView(context.bodyText("基础页面框架已就绪。"))
+            addView(context.bodyText("基础页面框架与产品自检链路已就绪（T10 无障碍状态、T20/T21 截图、T22 像素层、T23 找色、T25 找图）。"))
             addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(1, context.dp(8)) })
             addView(
                 context.bodyText(
-                    "无障碍服务、截图、图色引擎与脚本运行能力将按里程碑逐步接入；当前不采集、不上传任何数据。",
+                    "脚本运行能力将在后续任务接入；当前不采集、不上传任何数据。",
                     secondary = true,
                 ),
             )
+        })
+
+        page.addView(context.card().apply {
+            addView(context.sectionTitle("无障碍与产品自检"))
+            addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(1, context.dp(6)) })
+            accessibilityStatusView = context.bodyText("", secondary = true).also { addView(it) }
+            addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(1, context.dp(10)) })
+            addView(context.horizontalButton("打开产品自检页", primary = true) {
+                startActivity(Intent(context, ProductCheckActivity::class.java))
+            })
+            addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(1, context.dp(8)) })
+            addView(context.horizontalButton("去开启无障碍设置", primary = false) {
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            })
         })
 
         val main = activity as? MainActivity
@@ -74,5 +94,24 @@ class HomeFragment : Fragment() {
             setBackgroundColor(Palette.background)
             addView(page)
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshAccessibilityStatus()
+    }
+
+    private fun refreshAccessibilityStatus() {
+        val view = accessibilityStatusView ?: return
+        val snap = ScriptAccessibilityService.snapshot()
+        val text = when (snap.status) {
+            AccessibilityServiceStatus.CONNECTED ->
+                "无障碍服务：已开启（CONNECTED）· 配置校验通过，可使用截图、找图与找色。"
+            AccessibilityServiceStatus.CONFIG_INVALID ->
+                "无障碍服务：配置不完整（CONFIG_INVALID）· ${snap.lastError?.message ?: "请检查系统无障碍设置"}"
+            AccessibilityServiceStatus.DISCONNECTED ->
+                "无障碍服务：未开启（DISCONNECTED）· 点击下方按钮前往系统无障碍设置开启 ScriptLite。"
+        }
+        view.text = text
     }
 }
