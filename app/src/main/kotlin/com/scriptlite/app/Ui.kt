@@ -1,12 +1,15 @@
 package com.scriptlite.app
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -91,6 +94,123 @@ internal fun Context.permissionRow(name: String, detail: String, status: String)
             setTextColor(if (status.startsWith("已声明")) Palette.accent else Palette.textSecondary)
         })
     }
+}
+
+/** 可点击的列表行卡片：标题 + 副标题，用于本地文件列表。 */
+internal fun Context.listRow(
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+): LinearLayout = LinearLayout(this).apply {
+    orientation = LinearLayout.VERTICAL
+    setPadding(dp(16), dp(14), dp(16), dp(14))
+    isClickable = true
+    isFocusable = true
+    background = GradientDrawable().apply {
+        setColor(Palette.surface)
+        cornerRadius = dp(12).toFloat()
+        setStroke(dp(1), Palette.divider)
+    }
+    addView(TextView(this@listRow).apply {
+        text = title
+        textSize = 15f
+        setTextColor(Palette.textPrimary)
+        typeface = Typeface.DEFAULT_BOLD
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
+    })
+    addView(TextView(this@listRow).apply {
+        text = subtitle
+        textSize = 12f
+        setTextColor(Palette.textSecondary)
+        setPadding(0, dp(4), 0, 0)
+        maxLines = 2
+        ellipsize = TextUtils.TruncateAt.END
+    })
+    setOnClickListener { onClick() }
+}
+
+/** 带缩略图的列表行卡片：缩略图 + 标题 + 副标题，用于模板文件列表。 */
+internal fun Context.mediaRow(
+    title: String,
+    subtitle: String,
+    thumbnail: Bitmap?,
+    onClick: () -> Unit,
+): LinearLayout = LinearLayout(this).apply {
+    orientation = LinearLayout.HORIZONTAL
+    gravity = Gravity.CENTER_VERTICAL
+    setPadding(dp(14), dp(12), dp(14), dp(12))
+    isClickable = true
+    isFocusable = true
+    background = GradientDrawable().apply {
+        setColor(Palette.surface)
+        cornerRadius = dp(12).toFloat()
+        setStroke(dp(1), Palette.divider)
+    }
+    addView(ImageView(this@mediaRow).apply {
+        layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
+        scaleType = ImageView.ScaleType.CENTER_CROP
+        if (thumbnail != null) {
+            setImageBitmap(thumbnail)
+        } else {
+            setBackgroundColor(Palette.accentSoft)
+        }
+    })
+    addView(LinearLayout(this@mediaRow).apply {
+        orientation = LinearLayout.VERTICAL
+        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        setPadding(dp(12), 0, 0, 0)
+        addView(TextView(this@mediaRow).apply {
+            text = title
+            textSize = 15f
+            setTextColor(Palette.textPrimary)
+            typeface = Typeface.DEFAULT_BOLD
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        })
+        addView(TextView(this@mediaRow).apply {
+            text = subtitle
+            textSize = 12f
+            setTextColor(Palette.textSecondary)
+            setPadding(0, dp(4), 0, 0)
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+        })
+    })
+    setOnClickListener { onClick() }
+}
+
+/** 空态卡片：标题 + 说明 + 可选操作按钮。 */
+internal fun Context.emptyCard(
+    title: String,
+    detail: String,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+): LinearLayout = card().apply {
+    addView(sectionTitle(title))
+    addView(View(this@emptyCard).apply { layoutParams = LinearLayout.LayoutParams(1, dp(8)) })
+    addView(bodyText(detail, secondary = true))
+    if (actionLabel != null && onAction != null) {
+        addView(View(this@emptyCard).apply { layoutParams = LinearLayout.LayoutParams(1, dp(12)) })
+        addView(horizontalButton(actionLabel, primary = false, onClick = onAction))
+    }
+}
+
+/** 垂直列表容器（行之间留 10dp 间距）。 */
+internal fun Context.listContainer(): LinearLayout = LinearLayout(this).apply {
+    orientation = LinearLayout.VERTICAL
+}
+
+/** 向列表容器追加一行并补间距。 */
+internal fun LinearLayout.addRow(row: View, spacingDp: Int = 10) {
+    val params = LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT,
+    )
+    if (childCount > 0) {
+        params.topMargin = resources.displayMetrics.let { (spacingDp * it.density).toInt() }
+    }
+    addView(row, params)
 }
 
 internal fun Context.verticalPage(vararg children: View): LinearLayout {

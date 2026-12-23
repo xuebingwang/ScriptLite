@@ -1,0 +1,124 @@
+package com.scriptlite.app
+
+import android.app.Activity
+import android.graphics.BitmapFactory
+import android.os.Bundle
+import android.view.View
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.Toast
+import java.io.File
+
+/**
+ * M2 模板详情：预览本地模板图片，并提供裁剪入口（裁剪实现属于 T29）。
+ */
+class TemplateDetailActivity : Activity() {
+
+    companion object {
+        const val EXTRA_PATH = "template_path"
+        private const val PREVIEW_MAX_DIM = 1080
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        val file = intent.getStringExtra(EXTRA_PATH)?.let { File(it) }
+        if (file == null || !file.isFile || !LocalLibrary.isUnderRoots(this, file)) {
+            buildMessage("模板文件无效或不在本地模板目录内")
+            return
+        }
+        buildUi(file)
+    }
+
+    private fun buildMessage(message: String) {
+        setContentView(
+            ScrollView(this).apply {
+                isFillViewport = true
+                setBackgroundColor(Palette.background)
+                addView(
+                    verticalPage().apply {
+                        addView(pageTitle("模板详情"))
+                        addView(emptyCard(title = "无法打开模板", detail = message))
+                        addView(horizontalButton("返回", primary = false) { finish() })
+                    },
+                )
+            },
+        )
+    }
+
+    private fun buildUi(file: File) {
+        val page = verticalPage()
+
+        page.addView(pageTitle(file.name))
+
+        page.addView(
+            card().apply {
+                addView(sectionTitle("文件信息"))
+                addView(View(this@TemplateDetailActivity).apply { layoutParams = LinearLayout.LayoutParams(1, dp(8)) })
+                addView(bodyText("路径：${file.absolutePath}", secondary = true))
+                addView(bodyText("大小：${LocalLibrary.formatSize(file.length())}", secondary = true))
+                addView(bodyText("修改时间：${LocalLibrary.formatTime(file.lastModified())}", secondary = true))
+            },
+        )
+
+        val bounds = BitmapFactory.Options().apply {
+            inJustDecodeBounds = true
+            BitmapFactory.decodeFile(file.absolutePath, this)
+        }
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, PREVIEW_MAX_DIM, PREVIEW_MAX_DIM)
+        }
+        val bitmap = runCatching { BitmapFactory.decodeFile(file.absolutePath, options) }.getOrNull()
+
+        page.addView(
+            card().apply {
+                addView(sectionTitle("预览"))
+                addView(View(this@TemplateDetailActivity).apply { layoutParams = LinearLayout.LayoutParams(1, dp(8)) })
+                if (bitmap != null) {
+                    addView(bodyText("${bitmap.width} × ${bitmap.height}", secondary = true))
+                    addView(
+                        ImageView(this@TemplateDetailActivity).apply {
+                            layoutParams = LinearLayout.LayoutParams(
+                                LinearLayout.LayoutParams.MATCH_PARENT,
+                                dp(320),
+                            )
+                            scaleType = ImageView.ScaleType.FIT_CENTER
+                            setImageBitmap(bitmap)
+                        },
+                    )
+                } else {
+                    addView(bodyText("无法解码该图片", secondary = true))
+                }
+            },
+        )
+
+        page.addView(
+            horizontalButton("裁剪模板", primary = true) {
+                Toast.makeText(
+                    this,
+                    "裁剪功能将在后续任务（T29）开放",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            },
+        )
+        page.addView(horizontalButton("返回", primary = false) { finish() })
+
+        setContentView(
+            ScrollView(this).apply {
+                isFillViewport = true
+                setBackgroundColor(Palette.background)
+                addView(page)
+            },
+        )
+    }
+
+    private fun sampleSize(width: Int, height: Int, reqWidth: Int, reqHeight: Int): Int {
+        if (width <= 0 || height <= 0) return 1
+        var sample = 1
+        while (width / (sample * 2) >= reqWidth && height / (sample * 2) >= reqHeight) {
+            sample *= 2
+        }
+        return sample
+    }
+}
