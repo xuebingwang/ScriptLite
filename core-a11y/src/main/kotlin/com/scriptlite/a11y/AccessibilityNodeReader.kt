@@ -1,0 +1,251 @@
+package com.scriptlite.a11y
+
+import android.graphics.Rect
+import android.os.SystemClock
+import android.view.accessibility.AccessibilityNodeInfo
+
+/** T12 节点树读取限制（T33 再收紧/扩展选择器限制）。 */
+data class NodeReadLimits(
+    val maxDepth: Int = DEFAULT_MAX_DEPTH,
+    val maxNodes: Int = DEFAULT_MAX_NODES,
+) {
+    init {
+        require(maxDepth >= 0) { "maxDepth 不能为负数: $maxDepth" }
+        require(maxNodes >= 1) { "maxNodes 必须大于 0: $maxNodes" }
+    }
+
+    companion object {
+        const val DEFAULT_MAX_DEPTH = 32
+        const val DEFAULT_MAX_NODES = 1000
+    }
+}
+
+/** 不可变节点快照（不持有系统 AccessibilityNodeInfo，节点回收后仍可安全使用）。 */
+data class AccessibilityNodeSnapshot(
+    val text: String?,
+    val viewId: String?,
+    val description: String?,
+    val className: String?,
+    val packageName: String?,
+    val boundsInScreen: Rect?,
+    val clickable: Boolean,
+    val enabled: Boolean,
+    val visibleToUser: Boolean,
+    val children: List<AccessibilityNodeSnapshot> = emptyList(),
+)
+
+data class NodeReadStats(
+    val nodeCount: Int = 0,
+    val maxDepthReached: Int = 0,
+    val truncated: Boolean = false,
+    val elapsedMs: Double = 0.0,
+    val maxDepth: Int = NodeReadLimits.DEFAULT_MAX_DEPTH,
+    val maxNodes: Int = NodeReadLimits.DEFAULT_MAX_NODES,
+)
+
+sealed class NodeReadResult {
+    data class Success(
+        val root: AccessibilityNodeSnapshot,
+        val stats: NodeReadStats,
+    ) : NodeReadResult()
+
+    data class Failure(
+        val errorCode: AccessibilityErrorCode,
+        val message: String,
+        val stats: NodeReadStats = NodeReadStats(),
+    ) : NodeReadResult()
+}
+
+/**
+ * T12 节点树读取封装：读取当前活动窗口根节点并转换为不可变 [AccessibilityNodeSnapshot] 树。
+ *
+ * - 字段：text / viewId / description / className / packageName / boundsInScreen / clickable / enabled /
+ *   visibleToUser / children；
+ * - 限制：受 [NodeReadLimits]（默认 maxDepth=32、maxNodes=1000）保护，超限时截断并标记 `stats.truncated=true`；
+ * - 失败路径：服务未连接 -> NOT_CONNECTED；配置未授予读取窗口内容 -> CONFIG_MISSING/CONFIG_INCOMPLETE；
+ *   根节点为 null -> NODE_ROOT_UNAVAILABLE；读取异常 -> NODE_READ_FAILED；均同步记录 lastError 与日志；
+ * - 系统节点在遍历结束后回收，返回的快照不持有系统对象。
+ */
+object AccessibilityNodeReader {
+    fun readActiveWindow(limits: NodeReadLimits = NodeReadLimits()): NodeReadResult {
+        val startNanos = System.nanoTime()
+        val service = ScriptAccessibilityService.instance
+        if (service == null) {
+            return fail(
+                AccessibilityErrorCode.NOT_CONNECTED,
+                "无障碍服务未连接，无法读取节点树",
+                startNanos,
+                limits,
+            )
+        }
+        val snap = ScriptAccessibilityService.snapshot()
+        if (!snap.connected) {
+            return fail(
+                AccessibilityErrorCode.NOT_CONNECTED,
+                "无障碍服务已断开，无法读取节点树",
+                startNanos,
+                limits,
+            )
+        }
+        val config = snap.config
+        if (snap.status != AccessibilityServiceStatus.CONNECTED || config == null || !config.canRetrieveWindowContent) {
+            val code = if (config == null) {
+                AccessibilityErrorCode.CONFIG_MISSING
+            } else {
+                AccessibilityErrorCode.CONFIG_INCOMPLETE
+            }
+            val detail = if (config == null) {
+                "无障碍服务配置缺失，无法读取节点树: ${snap.configWarnings}"
+            } else {
+                "无障碍服务配置未授予读取窗口内容能力（canRetrieveWindowContent=false）: ${snap.configWarnings}"
+            }
+            return fail(code, detail, startNanos, limits)
+        }
+        val root = try {
+            service.rootInActiveWindow
+        } catch (t: Throwable) {
+            return fail(
+                AccessibilityErrorCode.NODE_READ_FAILED,
+                "读取活动窗口根节点失败: ${t::class.java.simpleName}: ${t.message}",
+                startNanos,
+                limits,
+            )
+        }
+        if (root == null) {
+            return fail(
+                AccessibilityErrorCode.NODE_ROOT_UNAVAILABLE,
+                "当前没有可用的活动窗口根节点（rootInActiveWindow=null）",
+                startNanos,
+                limits,
+            )
+        }
+
+        val traversal = Traversal(limits)
+        try {
+            val snapshotRoot = traversal.visit(root, 0)
+            if (snapshotRoot == null) {
+                return fail(
+                    AccessibilityErrorCode.NODE_ROOT_UNAVAILABLE,
+                    "节点树根节点为空",
+                    startNanos,
+                    limits,
+                    nodeCount = traversal.visited,
+                    maxDepthReached = traversal.maxDepthReached,
+                    truncated = traversal.truncated,
+                )
+            }
+            val elapsedMs = (System.nanoTime() - startNanos) / 1_000_000.0
+            return NodeReadResult.Success(
+                root = snapshotRoot,
+                stats = NodeReadStats(
+                    nodeCount = traversal.visited,
+                    maxDepthReached = traversal.maxDepthReached,
+                    truncated = traversal.truncated,
+                    elapsedMs = elapsedMs,
+                    maxDepth = limits.maxDepth,
+                    maxNodes = limits.maxNodes,
+                ),
+            )
+        } catch (t: Throwable) {
+            return fail(
+                AccessibilityErrorCode.NODE_READ_FAILED,
+                "读取节点树失败: ${t::class.java.simpleName}: ${t.message}",
+                startNanos,
+                limits,
+                nodeCount = traversal.visited,
+                maxDepthReached = traversal.maxDepthReached,
+                truncated = traversal.truncated,
+            )
+        } finally {
+            runCatching { root.recycle() }
+        }
+    }
+
+    /** 将节点快照树按前序遍历展开（便于后续选择器/日志复用）。 */
+    fun flatten(root: AccessibilityNodeSnapshot): List<AccessibilityNodeSnapshot> {
+        val out = mutableListOf<AccessibilityNodeSnapshot>()
+        fun visit(node: AccessibilityNodeSnapshot) {
+            out += node
+            node.children.forEach(::visit)
+        }
+        visit(root)
+        return out
+    }
+
+    private class Traversal(private val limits: NodeReadLimits) {
+        var visited = 0
+        var maxDepthReached = 0
+        var truncated = false
+
+        fun visit(node: AccessibilityNodeInfo, depth: Int): AccessibilityNodeSnapshot? {
+            if (visited >= limits.maxNodes) {
+                truncated = true
+                return null
+            }
+            visited++
+            if (depth > maxDepthReached) maxDepthReached = depth
+
+            val bounds = Rect()
+            runCatching { node.getBoundsInScreen(bounds) }
+            val childCount = runCatching { node.childCount }.getOrDefault(0)
+            val children = mutableListOf<AccessibilityNodeSnapshot>()
+            if (childCount > 0) {
+                if (depth >= limits.maxDepth) {
+                    truncated = true
+                } else {
+                    for (i in 0 until childCount) {
+                        val child = runCatching { node.getChild(i) }.getOrNull() ?: continue
+                        try {
+                            val childSnapshot = visit(child, depth + 1)
+                            if (childSnapshot == null) {
+                                truncated = true
+                                break
+                            }
+                            children += childSnapshot
+                        } finally {
+                            runCatching { child.recycle() }
+                        }
+                    }
+                }
+            }
+            return AccessibilityNodeSnapshot(
+                text = node.text?.toString(),
+                viewId = node.viewIdResourceName,
+                description = node.contentDescription?.toString(),
+                className = node.className?.toString(),
+                packageName = node.packageName?.toString(),
+                boundsInScreen = bounds,
+                clickable = node.isClickable,
+                enabled = node.isEnabled,
+                visibleToUser = node.isVisibleToUser,
+                children = children,
+            )
+        }
+    }
+
+    private fun fail(
+        code: AccessibilityErrorCode,
+        message: String,
+        startNanos: Long,
+        limits: NodeReadLimits,
+        nodeCount: Int = 0,
+        maxDepthReached: Int = 0,
+        truncated: Boolean = false,
+    ): NodeReadResult.Failure {
+        val error = AccessibilityError(code, message, SystemClock.elapsedRealtime())
+        AccessibilityServiceStateStore.recordError(error)
+        AccessibilityLog.e("node read failed: code=$code $message")
+        return NodeReadResult.Failure(
+            errorCode = code,
+            message = message,
+            stats = NodeReadStats(
+                nodeCount = nodeCount,
+                maxDepthReached = maxDepthReached,
+                truncated = truncated,
+                elapsedMs = (System.nanoTime() - startNanos) / 1_000_000.0,
+                maxDepth = limits.maxDepth,
+                maxNodes = limits.maxNodes,
+            ),
+        )
+    }
+}

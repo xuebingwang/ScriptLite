@@ -81,7 +81,30 @@ enum class AccessibilityErrorCode {
     SCREENSHOT_CONFIG_INVALID,
     SCREENSHOT_FAILED,
     SCREENSHOT_TIMEOUT,
+    NODE_ROOT_UNAVAILABLE,
+    NODE_READ_FAILED,
+    GESTURE_CONFIG_INVALID,
+    GESTURE_FAILED,
+    GESTURE_TIMEOUT,
+    GESTURE_CANCELLED,
 }
+
+/** 服务连接状态变化类型（T11/T14 状态广播复用）。 */
+enum class AccessibilityServiceChange {
+    CONNECTED,
+    CONFIG_INVALID,
+    DISCONNECTED,
+}
+
+data class AccessibilityGestureSnapshot(
+    val successCount: Long = 0L,
+    val failureCount: Long = 0L,
+    val cancelCount: Long = 0L,
+    val timeoutCount: Long = 0L,
+    val lastGestureAtElapsedMs: Long? = null,
+    val lastGestureSuccess: Boolean? = null,
+    val lastGestureError: AccessibilityError? = null,
+)
 
 data class AccessibilityError(
     val code: AccessibilityErrorCode,
@@ -142,6 +165,8 @@ data class AccessibilityServiceSnapshot(
     val screenshotCircuitOpenUntilElapsedMs: Long?,
     /** T21 截图缓存/频率衔接层的可观测快照。 */
     val screenshotCache: ScreenshotCacheSnapshot = ScreenshotCacheSnapshot(),
+    /** T13 手势执行的可观测快照。 */
+    val gesture: AccessibilityGestureSnapshot = AccessibilityGestureSnapshot(),
 )
 
 /**
@@ -272,6 +297,18 @@ internal object AccessibilityServiceStateStore {
     var lastEventAtElapsedMs: Long? = null
         private set
 
+    @Volatile
+    var lastGestureAtElapsedMs: Long? = null
+        private set
+
+    @Volatile
+    var lastGestureSuccess: Boolean? = null
+        private set
+
+    @Volatile
+    var lastGestureError: AccessibilityError? = null
+        private set
+
     private val connectionCount = AtomicInteger(0)
     private val totalEvents = AtomicLong(0L)
     private val acceptedEvents = AtomicLong(0L)
@@ -279,7 +316,12 @@ internal object AccessibilityServiceStateStore {
     private val suppressedEventLogs = AtomicLong(0L)
     private val screenshotSuccessCount = AtomicLong(0L)
     private val screenshotFailureCount = AtomicLong(0L)
+    private val gestureSuccessCount = AtomicLong(0L)
+    private val gestureFailureCount = AtomicLong(0L)
+    private val gestureCancelCount = AtomicLong(0L)
+    private val gestureTimeoutCount = AtomicLong(0L)
     private val disconnectListeners = CopyOnWriteArraySet<(AccessibilityError) -> Unit>()
+    private val stateListeners = CopyOnWriteArraySet<(AccessibilityServiceChange) -> Unit>()
 
     fun addDisconnectListener(listener: (AccessibilityError) -> Unit) {
         disconnectListeners.add(listener)
@@ -287,6 +329,23 @@ internal object AccessibilityServiceStateStore {
 
     fun removeDisconnectListener(listener: (AccessibilityError) -> Unit) {
         disconnectListeners.remove(listener)
+    }
+
+    /** 连接/配置/断开状态广播（T11/T14 复用）；监听器回调线程为状态变化发生线程。 */
+    fun addStateListener(listener: (AccessibilityServiceChange) -> Unit) {
+        stateListeners.add(listener)
+    }
+
+    fun removeStateListener(listener: (AccessibilityServiceChange) -> Unit) {
+        stateListeners.remove(listener)
+    }
+
+    private fun notifyStateListeners(change: AccessibilityServiceChange) {
+        stateListeners.forEach { listener ->
+            runCatching { listener(change) }.onFailure {
+                AccessibilityLog.e("state listener failed", it)
+            }
+        }
     }
 
     /** 当前处于冷却中的熔断截止时间；已到期返回 null。 */
@@ -308,6 +367,7 @@ internal object AccessibilityServiceStateStore {
         if (validation.valid) {
             status = AccessibilityServiceStatus.CONNECTED
             lastError = null
+            notifyStateListeners(AccessibilityServiceChange.CONNECTED)
         } else {
             status = AccessibilityServiceStatus.CONFIG_INVALID
             lastError = AccessibilityError(
@@ -319,6 +379,7 @@ internal object AccessibilityServiceStateStore {
                 message = validation.warnings.joinToString("; "),
                 atElapsedMs = now,
             )
+            notifyStateListeners(AccessibilityServiceChange.CONFIG_INVALID)
         }
     }
 
@@ -332,6 +393,7 @@ internal object AccessibilityServiceStateStore {
                 AccessibilityLog.e("disconnect listener failed", it)
             }
         }
+        notifyStateListeners(AccessibilityServiceChange.DISCONNECTED)
     }
 
     fun recordError(error: AccessibilityError) {
@@ -348,6 +410,34 @@ internal object AccessibilityServiceStateStore {
         screenshotSuccessCount.incrementAndGet()
         resetScreenshotCircuit()
     }
+
+    fun recordGestureSuccess() {
+        val now = now()
+        lastGestureAtElapsedMs = now
+        lastGestureSuccess = true
+        lastGestureError = null
+        gestureSuccessCount.incrementAndGet()
+        if (lastError?.let { it.code in GESTURE_ERROR_CODES } == true) {
+            lastError = null
+        }
+    }
+
+    fun recordGestureFailure(error: AccessibilityError, cancelled: Boolean = false, timedOut: Boolean = false) {
+        lastGestureAtElapsedMs = error.atElapsedMs
+        lastGestureSuccess = false
+        lastGestureError = error
+        lastError = error
+        gestureFailureCount.incrementAndGet()
+        if (cancelled) gestureCancelCount.incrementAndGet()
+        if (timedOut) gestureTimeoutCount.incrementAndGet()
+    }
+
+    private val GESTURE_ERROR_CODES = setOf(
+        AccessibilityErrorCode.GESTURE_CONFIG_INVALID,
+        AccessibilityErrorCode.GESTURE_FAILED,
+        AccessibilityErrorCode.GESTURE_TIMEOUT,
+        AccessibilityErrorCode.GESTURE_CANCELLED,
+    )
 
     private val SCREENSHOT_ERROR_CODES = setOf(
         AccessibilityErrorCode.NOT_CONNECTED,
@@ -440,6 +530,15 @@ internal object AccessibilityServiceStateStore {
             screenshotConsecutiveFailures = screenshotConsecutiveFailures,
             screenshotCircuitOpenUntilElapsedMs = activeScreenshotCircuitOpenUntil(),
             screenshotCache = ScreenshotCache.snapshot(),
+            gesture = AccessibilityGestureSnapshot(
+                successCount = gestureSuccessCount.get(),
+                failureCount = gestureFailureCount.get(),
+                cancelCount = gestureCancelCount.get(),
+                timeoutCount = gestureTimeoutCount.get(),
+                lastGestureAtElapsedMs = lastGestureAtElapsedMs,
+                lastGestureSuccess = lastGestureSuccess,
+                lastGestureError = lastGestureError,
+            ),
         )
     }
 }

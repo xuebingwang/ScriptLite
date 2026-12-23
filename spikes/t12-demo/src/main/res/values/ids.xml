@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="node_root" type="id" />
+    <item name="node_title" type="id" />
+    <item name="node_nested_1" type="id" />
+    <item name="node_nested_2" type="id" />
+    <item name="node_nested_leaf" type="id" />
+    <item name="node_status" type="id" />
+    <item name="node_actions" type="id" />
+    <item name="target_click" type="id" />
+    <item name="target_swipe" type="id" />
+    <item name="target_long_press" type="id" />
+</resources>

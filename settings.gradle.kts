@@ -46,3 +46,12 @@ include(":spikes:t23-demo")
 
 // T25 findImage product integration acceptance demo (verification-only, not a dependency of :app).
 include(":spikes:t25-demo")
+
+// Spike A (T11 state/guide + T14 disconnect/reconnect recovery) acceptance demo (verification-only).
+include(":spikes:t11-demo")
+
+// Spike B (T12 node tree + T13 gesture) acceptance demo (verification-only).
+include(":spikes:t12-demo")
+
+// Spike C (core-script minimal script execution in app call chain) demo (verification-only).
+include(":spikes:script-demo")
