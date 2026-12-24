@@ -24,8 +24,8 @@ import java.util.Collections
  *
  * 执行复用 `core-script` 的 [QuickJsScriptEngine]（suspend API + 后台求值），
  * 宿主能力由 [ScriptHost] 注入（`log` / `isConnected` / `capture` / `findImage` /
- * `findImageJson` / `findColor` / `click` / `swipe` / `longPress` / `findNodes`），
- * 从而把脚本执行、模板匹配与无障碍能力串成可用调用链（M3）。
+ * `findImageJson` / `findColor` / `findMultiColor` / `click` / `swipe` / `longPress` / `findNodes`），
+ * 从而把脚本执行、模板匹配、多点找色与无障碍能力串成可用调用链（M3/T24）。
  */
 class ScriptDetailActivity : Activity() {
 

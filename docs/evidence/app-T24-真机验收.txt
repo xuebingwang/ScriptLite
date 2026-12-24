@@ -1,0 +1,102 @@
+== :app T24 真机验收（findMultiColor 基准+偏移点 ≤8）==
+device: PPG-AN00 API 37
+wm size: Physical size: 1264x2800
+apk: app/build/outputs/apk/debug/app-debug.apk bytes=9496067 sha256=36ca78c70e68402915da45d36ff073c5c7a00c0e65127988a128c6f1ba71620e
+[PASS] Manifest/版本核对通过：versionName=0.2.0-alpha、仅 SYSTEM_ALERT_WINDOW、无 INTERNET、相关 Activity exported=false、core-script 边界未改动、无 OpenCV/新依赖
+== core-image 真机探针（app_process 直接加载 core-image）==
+PASS: 基准+2偏移点命中返回基准坐标 (2,2)
+PASS: 命中 score=1.0
+PASS: stats hitCount=1
+PASS: stats scannedPixels=19（行优先首命中提前结束）
+PASS: stats baseCandidates=1
+PASS: stats offsetChecks=2
+PASS: stats offsetCount=2
+PASS: stats searchedRegion=(0,0,8,8)
+PASS: stats algorithm=CHANNEL_TOLERANCE threshold=10
+PASS: stats parameterError=null rejected=false
+PASS: stats elapsedMs >= 0
+PASS: region 偏移时返回源图绝对坐标 (2,2)
+PASS: region 偏移时 scannedPixels=1
+PASS: region 偏移时 searchedRegion=(2,2,8,8)
+PASS: 偏移点颜色不符未命中返回 null
+PASS: 未命中 stats hitCount=0 scannedPixels=1 baseCandidates=1 offsetChecks=1
+PASS: 未命中 stats parameterError=null
+PASS: 偏移点越界不崩溃且不命中
+PASS: 8 个偏移点允许并命中
+PASS: 9 个偏移点抛 IllegalArgumentException -> IllegalArgumentException: 偏移点数量不能超过 8: 9
+PASS: 偏移点超 8 stats.parameterError 含 8 且 offsetCount=9
+PASS: region 完全越界抛 IllegalArgumentException -> IllegalArgumentException: region 完全超出图像范围: Rect(100, 100 - 120, 120) (8x8)
+PASS: region 越界 stats.parameterError 非空且 searchedRegion=null
+PASS: 空 region 抛 IllegalArgumentException -> IllegalArgumentException: region 为空: Rect(2, 2 - 2, 4)
+PASS: 空 region stats.parameterError 非空
+PASS: 已释放 buffer 抛 IllegalStateException -> IllegalStateException: PixelBuffer 已释放
+PASS: 已释放 buffer stats.parameterError 含 已释放
+PASS: 超过单次扫描上限抛 IllegalArgumentException -> IllegalArgumentException: region 扫描像素 64 超过单次扫描上限 16: Rect(0, 0 - 8, 8) (8x8)
+PASS: 超扫描上限 stats.rejected=true 且 parameterError 含 上限
+PASS: 小于最小区域抛 IllegalArgumentException -> IllegalArgumentException: region 小于最小区域 2x2: Rect(2, 2 - 3, 3) (1x1)
+PASS: 小于最小区域 stats.rejected=true
+PASS: 非法 limits 抛 IllegalArgumentException -> IllegalArgumentException: maxScanPixels 必须 > 0: 0
+PASS: 非法 limits stats.parameterError 非空
+PASS: CHANNEL_TOLERANCE 基准点通过阈值：findColor 与 findMultiColor 均命中且坐标/score 一致
+PASS: CHANNEL_TOLERANCE 基准点未过阈值：findColor 与 findMultiColor 均返回 null
+PASS: CHANNEL_TOLERANCE 偏移点通过阈值命中
+PASS: CHANNEL_TOLERANCE 偏移点未过阈值返回 null
+PASS: EUCLIDEAN_DISTANCE 基准点通过阈值：findColor 与 findMultiColor 均命中且坐标/score 一致
+PASS: EUCLIDEAN_DISTANCE 基准点未过阈值：findColor 与 findMultiColor 均返回 null
+PASS: EUCLIDEAN_DISTANCE 偏移点通过阈值命中
+PASS: EUCLIDEAN_DISTANCE 偏移点未过阈值返回 null
+PASS: SIMILARITY_PERCENT 基准点通过阈值：findColor 与 findMultiColor 均命中且坐标/score 一致
+PASS: SIMILARITY_PERCENT 基准点未过阈值：findColor 与 findMultiColor 均返回 null
+PASS: SIMILARITY_PERCENT 偏移点通过阈值命中
+PASS: SIMILARITY_PERCENT 偏移点未过阈值返回 null
+PASS: alpha 忽略（半透明像素匹配不透明目标色）
+PASS: 负偏移命中且返回基准坐标 (4,4)
+PASS: 负偏移 offsetChecks=2
+PASS: CHANNEL_TOLERANCE threshold=300 抛 IllegalArgumentException -> IllegalArgumentException: threshold 必须在 [0,255] 内（CHANNEL_TOLERANCE 每通道容差）: 300.0
+PASS: 非法 threshold stats.parameterError 含 threshold
+PASS: stats 首次命中 hitCount=1 offsetChecks=1
+PASS: stats 复用后重置 hitCount=0 offsetChecks=0 parameterError=null
+PASS: stride padding 不扫描：命中真实像素 (2,1)
+PASS: stride padding 不扫描：scannedPixels=7
+CORE RESULT: ALL PASS (54 checks)
+[PASS] core-image 真机探针全部通过：命中/未命中/偏移≤8/越界/已释放/区域约束/三算法/stats
+[settings] 检测到服务已开启，先关闭以保持初始状态
+[settings] list item ScriptLite: (252, 1238, 805, 1314)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=true
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[settings] bound: }
+[install] adb install -r app/build/outputs/apk/debug/app-debug.apk
+Performing Streamed Install
+Success
+[screenshot] docs/evidence/app-T24-privacy.png (450861 bytes)
+[PASS] 首次启动隐私门禁：显示隐私说明与权限清单，未同意前不进入主界面
+[screenshot] docs/evidence/app-T24-home.png (380893 bytes)
+[PASS] 同意隐私说明后进入主界面：底部四页导航保留
+[screenshot] docs/evidence/app-T24-off-result.png (378468 bytes)
+[PASS] 未开启服务：findMultiColor 合法参数抛 NOT_CONNECTED、非法 region 抛 INVALID_REGION、偏移点 >8 抛 INVALID_ARGUMENT
+[settings] list item ScriptLite: (252, 1228, 805, 1304)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=false
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='com.scriptlite.app/com.scriptlite.a11y.ScriptAccessibilityService' accessibility_enabled='1'
+[settings] bound: Service[label=ScriptLite, feedbackType[FEEDBACK_GENERIC], capabilities=161, eventTypes=[TYPE_WINDOW_STATE_CHANGED, TYPE_WINDOW_CONTENT_CHANGED], notificationTimeout=100, requestA11yBtn=false]}
+[PASS] 经系统无障碍设置页开启 ScriptLite
+[pixel-block] uniform 12x12 at (16,200) color=#F5F7FB region=(18,202,6,6)
+[screenshot] docs/evidence/app-T24-script-multi.png (412828 bytes)
+[PASS] findMultiColor 命中返回标准 JS 对象：(18,202) score=1.0000 offsetCount=5 default CHANNEL_TOLERANCE@10、stats 可观测
+[PASS] 未命中返回 null（偏移点颜色不符）
+[PASS] 8 个偏移点允许并命中：offsetCount=8 offsetChecks=8
+[PASS] 整数颜色 + 空偏移点命中：offsetCount=0 offsetChecks=0
+[PASS] options.algorithm 生效：SIMILARITY_PERCENT@99.9 与 EUCLIDEAN_DISTANCE@0 均命中
+[PASS] 失败路径均同步抛错：偏移点 >8、region 完全越界、region 形状非法、threshold/algorithm 非法、非整数偏移、非法颜色
+[settings] list item ScriptLite: (252, 1212, 805, 1288)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=true
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[settings] bound: }
+[screenshot] docs/evidence/app-T24-after-cleanup-settings.png (147767 bytes)
+[screenshot] docs/evidence/app-T24-home-final.png (412911 bytes)
+[PASS] 关闭服务并清理注入文件后：脚本页/模板页恢复空态，设备状态恢复初始
+[PASS] 已安装 APK 版本号为 0.2.0-alpha
+[crash] logcat -b crash 无本应用 FATAL 记录
+RESULT: ALL PASS

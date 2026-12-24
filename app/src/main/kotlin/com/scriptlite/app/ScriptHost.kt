@@ -13,11 +13,16 @@ import com.scriptlite.a11y.NodeReadResult
 import com.scriptlite.a11y.ScreenshotCache
 import com.scriptlite.a11y.ScreenshotCacheResult
 import com.scriptlite.a11y.ScriptAccessibilityService
+import com.scriptlite.image.ColorMatchAlgorithm
+import com.scriptlite.image.ColorMatchConfig
 import com.scriptlite.image.ColorMatcher
+import com.scriptlite.image.ColorOffset
 import com.scriptlite.image.ColorSearchStats
 import com.scriptlite.image.ImageMatch
 import com.scriptlite.image.ImageMatcher
 import com.scriptlite.image.ImageSearchStats
+import com.scriptlite.image.MultiColorMatcher
+import com.scriptlite.image.MultiColorSearchStats
 import com.scriptlite.image.PixelBuffer
 import com.scriptlite.image.PixelBufferCache
 import com.scriptlite.image.PreparedTemplate
@@ -43,7 +48,10 @@ import kotlin.coroutines.suspendCoroutine
  * - 绑定实现放在 `:app`，**不下沉到 `core-script`**；`QuickJsScriptEngine.defineFunction` 签名不变；
  * - `findImage` 返回**标准 JS 对象**（稳定字段 `x/y/width/height/score` + 扩展字段 stats），
  *   `findImageJson` 保留为兼容别名（返回 JSON 字符串），T52 收口后移除；
- * - 模板名**统一含扩展名**，只在本地 `templates/` 根目录解析；
+ * - 模板标识**统一为 `templates/` 下含扩展名的文件名**（脚本侧唯一写法，不搞两种写法），只在本地
+ *   `templates/` 根目录解析；
+ * - `findMultiColor(firstColor, offsets, region, options)`（T24）返回基准点对象或 `null`，
+ *   颜色阈值/相似度语义对齐 T23 [ColorMatcher]；
  * - 坐标语义、错误码、默认 NCC@0.90 与既有 `core-image`/`core-a11y` 完全一致。
  *
  * **跨边界编码**：quickjs-kt 的 Kotlin→JS 转换对 `Map`/`List` 不会带出键值（实测返回空对象），
@@ -90,6 +98,7 @@ class ScriptHost(
             function capture() { return __slDecode(__sl_capture()); }
             function findImage(templateName, region, options) { return __slDecode(__sl_findImage(templateName, region, options)); }
             function findColor(color, region, options) { return __slDecode(__sl_findColor(color, region, options)); }
+            function findMultiColor(firstColor, offsets, region, options) { return __slDecode(__sl_findMultiColor(firstColor, offsets, region, options)); }
             function findNodes(selector) { return __slDecode(__sl_findNodes(selector)); }
             function findImageJson(templateName, region, options) {
                 var raw = __sl_findImageJson(templateName, region, options);
@@ -149,6 +158,8 @@ class ScriptHost(
             val options = asMap(args.getOrNull(2))
             encode(findColor(color, region, options))
         }
+
+        engine.defineFunction("__sl_findMultiColor") { args -> encode(findMultiColor(args)) }
 
         engine.defineFunction("__sl_click") { args ->
             val x = args.getOrNull(0)?.let { asDouble(it) }
@@ -344,6 +355,127 @@ class ScriptHost(
         } catch (e: IllegalStateException) {
             err("FRAME_UNAVAILABLE", e.message ?: "像素缓冲不可用")
         }
+    }
+
+    // ------------------------------------------------------------------
+    // findMultiColor（T24：基准色 + 偏移点 ≤8，语义对齐 T23 ColorMatcher）
+    // ------------------------------------------------------------------
+
+    private fun findMultiColor(args: Array<Any?>): Map<String, Any?>? {
+        val firstColor = parseColor(args.getOrNull(0))
+            ?: return err("INVALID_ARGUMENT", "firstColor 需要 #RRGGBB / 0xRRGGBB 字符串或整数")
+        val offsets = when (val parsed = parseOffsets(args.getOrNull(1))) {
+            is OffsetParseResult.Ok -> parsed.offsets
+            is OffsetParseResult.Error -> return err("INVALID_ARGUMENT", parsed.message)
+        }
+        val rect = rectOf(asMap(args.getOrNull(2)))
+            ?: return err("INVALID_REGION", "region 需要 {x, y, width, height} 四个有限整数")
+        val options = asMap(args.getOrNull(3))
+        val threshold = if (options != null && options.containsKey("threshold")) {
+            asDouble(options["threshold"])
+                ?: return err("INVALID_ARGUMENT", "threshold 需要有限数值")
+        } else {
+            MultiColorMatcher.DEFAULT_THRESHOLD.toDouble()
+        }
+        val algorithm = when (val raw = options?.get("algorithm")) {
+            null -> ColorMatcher.DEFAULT_ALGORITHM
+            is String -> ColorMatchAlgorithm.entries.firstOrNull { it.name.equals(raw.trim(), ignoreCase = true) }
+                ?: return err(
+                    "INVALID_ARGUMENT",
+                    "algorithm 需要 CHANNEL_TOLERANCE / EUCLIDEAN_DISTANCE / SIMILARITY_PERCENT",
+                )
+            else -> return err(
+                "INVALID_ARGUMENT",
+                "algorithm 需要 CHANNEL_TOLERANCE / EUCLIDEAN_DISTANCE / SIMILARITY_PERCENT",
+            )
+        }
+
+        if (!ScriptAccessibilityService.isConnected) {
+            return err("NOT_CONNECTED", "无障碍服务未连接，无法截图与多点找色")
+        }
+        val source = buffer ?: return err("FRAME_UNAVAILABLE", "没有可用截图帧，请先调用 capture()")
+
+        return try {
+            val stats = MultiColorSearchStats()
+            val hit = MultiColorMatcher.findMultiColor(
+                buffer = source,
+                firstColor = firstColor,
+                offsets = offsets,
+                region = rect,
+                config = ColorMatchConfig(algorithm, threshold),
+                stats = stats,
+                limits = RegionLimitConfig(),
+            ) ?: return null
+            val searched = stats.searchedRegion
+            linkedMapOf(
+                // 稳定字段
+                "x" to hit.x,
+                "y" to hit.y,
+                "score" to hit.score.toDouble(),
+                // 扩展字段（stats）
+                "firstColor" to String.format(java.util.Locale.ROOT, "#%06X", firstColor and 0xFFFFFF),
+                "offsetCount" to offsets.size,
+                "algorithm" to (stats.algorithm?.name ?: algorithm.name),
+                "threshold" to stats.threshold,
+                "region" to linkedMapOf<String, Any?>(
+                    "x" to (searched?.left ?: 0),
+                    "y" to (searched?.top ?: 0),
+                    "width" to (searched?.width() ?: 0),
+                    "height" to (searched?.height() ?: 0),
+                ),
+                "elapsedMs" to stats.elapsedMs,
+                "scannedPixels" to stats.scannedPixels,
+                "baseCandidates" to stats.baseCandidates,
+                "offsetChecks" to stats.offsetChecks,
+            )
+        } catch (e: IllegalArgumentException) {
+            err("INVALID_ARGUMENT", e.message ?: "多点找色参数非法")
+        } catch (e: IllegalStateException) {
+            err("FRAME_UNAVAILABLE", e.message ?: "像素缓冲不可用")
+        }
+    }
+
+    private fun parseOffsets(value: Any?): OffsetParseResult {
+        val items: List<*> = when (value) {
+            is List<*> -> value
+            is Array<*> -> value.toList()
+            else -> return OffsetParseResult.Error("offsets 需要数组 [[dx, dy, color], ...]（最多 8 个偏移点）")
+        }
+        if (items.size > MultiColorMatcher.MAX_OFFSETS) {
+            return OffsetParseResult.Error("偏移点数量不能超过 ${MultiColorMatcher.MAX_OFFSETS}: ${items.size}")
+        }
+        val out = ArrayList<ColorOffset>(items.size)
+        for ((index, item) in items.withIndex()) {
+            val parts: List<*> = when (item) {
+                is List<*> -> item
+                is Array<*> -> item.toList()
+                else -> return OffsetParseResult.Error("offsets[$index] 需要 [dx, dy, color] 三元组")
+            }
+            if (parts.size != 3) {
+                return OffsetParseResult.Error("offsets[$index] 需要 [dx, dy, color] 三元组")
+            }
+            val dx = asLongStrict(parts[0])
+                ?: return OffsetParseResult.Error("offsets[$index] 的 dx 需要有限整数")
+            val dy = asLongStrict(parts[1])
+                ?: return OffsetParseResult.Error("offsets[$index] 的 dy 需要有限整数")
+            if (dx < Int.MIN_VALUE || dx > Int.MAX_VALUE || dy < Int.MIN_VALUE || dy > Int.MAX_VALUE) {
+                return OffsetParseResult.Error("offsets[$index] 的偏移量超出整数范围")
+            }
+            val color = parseColor(parts[2])
+                ?: return OffsetParseResult.Error("offsets[$index] 的 color 需要 #RRGGBB / 0xRRGGBB 字符串或整数")
+            out.add(ColorOffset(dx.toInt(), dy.toInt(), color))
+        }
+        return OffsetParseResult.Ok(out)
+    }
+
+    /** 偏移量/坐标必须是整数（拒绝 1.5 这类非整数值）。 */
+    private fun asLongStrict(value: Any?): Long? = when (value) {
+        is Number -> {
+            val d = value.toDouble()
+            if (!d.isFinite() || d != Math.rint(d)) null else d.toLong()
+        }
+        is String -> value.trim().toLongOrNull()
+        else -> null
     }
 
     // ------------------------------------------------------------------
@@ -543,3 +675,9 @@ class ScriptHost(
 
 /** 模板解析失败的内部载体（错误码 + 消息）。 */
 private class TemplateLoadError(val code: String, val message: String)
+
+/** T24 偏移点数组解析结果。 */
+private sealed class OffsetParseResult {
+    class Ok(val offsets: List<ColorOffset>) : OffsetParseResult()
+    class Error(val message: String) : OffsetParseResult()
+}

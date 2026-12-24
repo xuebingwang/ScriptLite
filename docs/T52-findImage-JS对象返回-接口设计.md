@@ -1,15 +1,19 @@
 # T52 接口设计：`findImage` 返回标准 JS 对象（已确认）
 
-> 状态：**设计已确认（2026-12-23），按本文档落地**。`core-script` 的 `defineFunction` 签名与
+> 状态：**设计已确认（2026-12-23，2026-12-24 再次确认模板标识口径），按本文档落地**。`core-script` 的 `defineFunction` 签名与
 > `core-image` 的返回类型/坐标语义/错误码/默认 NCC@0.90 **均不改动**；实现放在 `:app` 的脚本宿主绑定层。
 > 关联任务：T52（API 桥：选择器/图色/操作/日志/stop）、T51（脚本生命周期）。
+>
+> **模板标识口径（2026-12-24 再次确认，写死）**：脚本侧使用模板标识时**统一为 `templates/` 下含扩展名的文件名**
+> （如 `"preview.png"`、`"t29-src_crop.png"`）；**脚本侧不搞两种写法**，不提供省略扩展名或其它别名形式；
+> T29 验收即使用 `findImage("t29-src_crop.png", ...)`。所有后续接受模板标识的脚本 API（`findImage`/`waitImage` 等）沿用同一口径。
 
 ## 0. 已确认决定（2026-12-23）
 
 | # | 决定项 | 结论 |
 |---|---|---|
 | 1 | region 入参形态 | **对象** `{x, y, width, height}` |
-| 2 | 模板入参 | **本地模板名，统一含扩展名**（见 §3.1，本文档写死） |
+| 2 | 模板入参 | **统一为 `templates/` 下含扩展名的文件名**（见 §3.1，本文档写死；脚本侧唯一写法，不搞两种写法） |
 | 3 | 返回字段 | **稳定字段 `x/y/width/height/score`**；stats 类字段先全部返回，但标注稳定/扩展 |
 | 4 | `findImageJson` 兼容别名 | **保留一个版本周期**，T52 收口后移除 |
 | 5 | 绑定实现位置 | **`:app` 脚本宿主绑定层**，不沉到 `core-script` |
@@ -63,9 +67,10 @@ log("match", r.x, r.y, r.score);
 
 ## 3. JS 侧字段（返回对象 schema）
 
-### 3.1 模板名：统一**含扩展名**（写死）
+### 3.1 模板标识：统一为 `templates/` 下**含扩展名的文件名**（写死，脚本侧不搞两种写法）
 
-- `templateName` = 本地 `templates/` 目录下的**完整文件名，含扩展名**，例如 `"preview.png"`、`"btn_start.jpg"`。
+- `templateName` = 本地 `templates/` 目录下的**完整文件名，含扩展名**，例如 `"preview.png"`、`"btn_start.jpg"`、`"t29-src_crop.png"`。
+- **脚本侧唯一写法**：所有接受模板标识的脚本 API 都只认这一种形式，不提供省略扩展名、去掉后缀或其它别名写法（不搞两种写法）。
 - 大小写按文件系统实际（Android 应用私有目录区分大小写）；不接受路径分隔符、不接受 `../`，
   宿主只在 `templates/` 根目录下解析（`LocalLibrary.isUnderRoots` 同源校验）。
 - 不提供"省略扩展名"的歧义写法：`"a.png"` 与 `"a.jpg"` 是两个不同模板。
@@ -75,7 +80,7 @@ log("match", r.x, r.y, r.score);
 `findImage` 命中返回对象，未命中返回 `null`：
 
 ```js
-const m = findImage("btn_start", { x: 60, y: 503, width: 168, height: 138 }, { threshold: 0.9 });
+const m = findImage("btn_start.png", { x: 60, y: 503, width: 168, height: 138 }, { threshold: 0.9 });
 if (m === null) { /* 未命中 */ }
 log(m.x, m.y, m.score);
 ```
@@ -160,7 +165,7 @@ engine.defineFunction("findImage") { args ->
 
 ```js
 // findImage(templateName, left, top, right, bottom, threshold?) -> object | null
-var m = findImage("btn_start", 60, 503, 228, 641, 0.9);
+var m = findImage("btn_start.png", 60, 503, 228, 641, 0.9);
 ```
 
 宿主签名不变（`Array<Any?> -> Any?`），只是参数按位置读取。
