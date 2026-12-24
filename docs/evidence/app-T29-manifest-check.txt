@@ -1,0 +1,13 @@
+== ScriptLite :app T29 Manifest / 版本核对 ==
+apk: app/build/outputs/apk/debug/app-debug.apk
+
+PASS: versionName == 0.2.0-alpha -> 0.2.0-alpha
+PASS: application-label == ScriptLite -> application-label:'ScriptLite'
+PASS: 仅 SYSTEM_ALERT_WINDOW -> ["uses-permission: name='android.permission.SYSTEM_ALERT_WINDOW'"]
+PASS: badging 无 INTERNET -> ["uses-permission: name='android.permission.SYSTEM_ALERT_WINDOW'"]
+PASS: merged manifest 无 INTERNET 权限
+PASS: TemplateDetailActivity exported=false
+PASS: TemplateCropActivity exported=false
+PASS: ScriptDetailActivity exported=false
+PASS: StageBActivity exported=false
+PASS: MainActivity label=@string/app_name

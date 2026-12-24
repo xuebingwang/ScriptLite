@@ -1,17 +1,17 @@
 package com.scriptlite.app
 
 import android.app.Activity
+import android.content.Intent
 import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.Toast
 import java.io.File
 
 /**
- * M2 模板详情：预览本地模板图片，并提供裁剪入口（裁剪实现属于 T29）。
+ * Phase-L 模板详情：预览本地模板图片，并进入 T29 应用内单矩形裁剪页。
  */
 class TemplateDetailActivity : Activity() {
 
@@ -95,11 +95,10 @@ class TemplateDetailActivity : Activity() {
 
         page.addView(
             horizontalButton("裁剪模板", primary = true) {
-                Toast.makeText(
-                    this,
-                    "裁剪功能将在后续任务（T29）开放",
-                    Toast.LENGTH_SHORT,
-                ).show()
+                startActivity(
+                    Intent(this, TemplateCropActivity::class.java)
+                        .putExtra(TemplateCropActivity.EXTRA_PATH, file.absolutePath),
+                )
             },
         )
         page.addView(horizontalButton("返回", primary = false) { finish() })

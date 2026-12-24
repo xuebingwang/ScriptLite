@@ -1,8 +1,13 @@
 package com.scriptlite.app
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.net.Uri
+import android.provider.OpenableColumns
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -30,7 +35,7 @@ data class TemplateEntry(
 )
 
 /**
- * M2 本地资源库：扫描应用本地目录中的脚本与模板文件。
+ * Phase-L 本地资源库：扫描应用本地目录中的脚本与模板文件。
  *
  * 存储位置（均无需任何运行时权限，不引入 `INTERNET`）：
  * - 优先 `getExternalFilesDir(null)`（应用外部私有目录）；
@@ -40,6 +45,11 @@ data class TemplateEntry(
  * - 脚本：`scripts/` 下扩展名 `js` / `mjs`；
  * - 模板：`templates/` 下扩展名 `png` / `jpg` / `jpeg` / `webp` / `bmp`；
  * - 结果按修改时间倒序、同时间按名称升序，便于列表稳定展示。
+ *
+ * T28/T29 模板写入：
+ * - [importPngFromUri] 通过 SAF 选中的 PNG 流复制到本地 `templates/`（校验 PNG 头与可解码）；
+ * - [saveCroppedPng] 把应用内单矩形裁剪结果编码为 PNG 保存到本地 `templates/`；
+ * - 两者都先写同目录临时文件再改名，避免中断留下半截模板。
  */
 object LocalLibrary {
     const val SCRIPTS_DIR = "scripts"
@@ -109,6 +119,127 @@ object LocalLibrary {
             val rootCanonical = runCatching { root.canonicalFile }.getOrNull() ?: root
             canonical == rootCanonical || canonical.path.startsWith(rootCanonical.path + File.separator)
         }
+    }
+
+    /**
+     * T28：把 SAF 文件选择器选中的 PNG 导入到本地 `templates/`。
+     *
+     * - 不需要存储权限（URI 临时读授权）；
+     * - 只接受 PNG：先落临时文件，校验 8 字节 PNG 签名并确认可解码后再改名；
+     * - 文件名取显示名并清洗，重名自动追加 `_2`、`_3`…，统一以 `.png` 结尾。
+     */
+    fun importPngFromUri(context: Context, uri: Uri): File {
+        val dir = templatesDir(context)
+        if (!dir.exists() && !dir.mkdirs()) throw IOException("无法创建模板目录: ${dir.absolutePath}")
+        val displayName = queryDisplayName(context, uri) ?: "imported.png"
+        val targetName = uniqueName(dir, sanitizePngBase(displayName), "png")
+        val tmp = File(dir, ".import-${System.nanoTime()}.tmp")
+        try {
+            val input = context.contentResolver.openInputStream(uri)
+                ?: throw IOException("无法读取所选文件")
+            input.use { src ->
+                FileOutputStream(tmp).use { dst -> src.copyTo(dst) }
+            }
+            if (!isPngFile(tmp)) throw IOException("所选文件不是有效的 PNG 图片")
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(tmp.absolutePath, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                throw IOException("PNG 图片无法解码")
+            }
+            val dest = File(dir, targetName)
+            if (!tmp.renameTo(dest)) {
+                tmp.copyTo(dest, overwrite = false)
+                tmp.delete()
+            }
+            return dest
+        } finally {
+            if (tmp.exists()) tmp.delete()
+        }
+    }
+
+    /**
+     * T29：把单矩形裁剪结果保存为 PNG 到本地 `templates/`。
+     *
+     * 输出名为 `<源文件名>_crop.png`（重名追加 `_2`、`_3`…），同样先写临时文件再改名。
+     */
+    fun saveCroppedPng(
+        context: Context,
+        source: File,
+        sourceBitmap: Bitmap,
+        x: Int,
+        y: Int,
+        width: Int,
+        height: Int,
+    ): File {
+        if (width <= 0 || height <= 0) throw IllegalArgumentException("裁剪区域必须大于 0")
+        if (x < 0 || y < 0 || x + width > sourceBitmap.width || y + height > sourceBitmap.height) {
+            throw IllegalArgumentException("裁剪区域超出图片范围")
+        }
+        val dir = templatesDir(context)
+        if (!dir.exists() && !dir.mkdirs()) throw IOException("无法创建模板目录: ${dir.absolutePath}")
+        val base = sanitizePngBase(source.name).let { if (it.endsWith("_crop", ignoreCase = true)) it else "${it}_crop" }
+        val targetName = uniqueName(dir, base, "png")
+        val tmp = File(dir, ".crop-${System.nanoTime()}.tmp")
+        var cropped: Bitmap? = null
+        try {
+            cropped = Bitmap.createBitmap(sourceBitmap, x, y, width, height)
+            FileOutputStream(tmp).use { out ->
+                if (!cropped.compress(Bitmap.CompressFormat.PNG, 100, out)) {
+                    throw IOException("PNG 编码失败")
+                }
+            }
+            val dest = File(dir, targetName)
+            if (!tmp.renameTo(dest)) {
+                tmp.copyTo(dest, overwrite = false)
+                tmp.delete()
+            }
+            return dest
+        } finally {
+            if (tmp.exists()) tmp.delete()
+            cropped?.let { if (it !== sourceBitmap) it.recycle() }
+        }
+    }
+
+    private fun queryDisplayName(context: Context, uri: Uri): String? {
+        val projection = arrayOf(OpenableColumns.DISPLAY_NAME)
+        return runCatching {
+            context.contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (index >= 0) cursor.getString(index) else null
+                } else {
+                    null
+                }
+            }
+        }.getOrNull()?.takeIf { it.isNotBlank() }
+            ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
+    }
+
+    private fun sanitizePngBase(name: String): String {
+        val leaf = name.substringAfterLast('/').substringAfterLast('\\').trim()
+        val stem = if (leaf.lowercase(Locale.ROOT).endsWith(".png")) leaf.dropLast(4) else leaf
+        val cleaned = stem.replace(Regex("[^A-Za-z0-9._\\-\\u4e00-\\u9fff]+"), "_")
+            .trim('.', ' ', '_')
+        return cleaned.ifBlank { "template" }
+    }
+
+    private fun uniqueName(dir: File, base: String, extension: String): String {
+        var candidate = "$base.$extension"
+        var index = 2
+        while (File(dir, candidate).exists()) {
+            candidate = "${base}_$index.$extension"
+            index++
+        }
+        return candidate
+    }
+
+    private fun isPngFile(file: File): Boolean {
+        val magic = ByteArray(8)
+        val read = runCatching { file.inputStream().use { it.read(magic) } }.getOrDefault(0)
+        val expected = byteArrayOf(
+            0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+        )
+        return read == 8 && magic.contentEquals(expected)
     }
 
     fun readText(file: File): String = runCatching { file.readText() }.getOrDefault("")

@@ -45,14 +45,19 @@
             android:name=".StageBActivity"
             android:exported="false" />
 
-        <!-- M2 脚本详情/执行入口：展示本地脚本文件并可执行（core-script）。 -->
+        <!-- Phase-L 脚本详情/执行入口：展示本地脚本文件并可执行（core-script）。 -->
         <activity
             android:name=".ScriptDetailActivity"
             android:exported="false" />
 
-        <!-- M2 模板详情：预览本地模板图片并提供裁剪入口（裁剪实现属于 T29）。 -->
+        <!-- Phase-L 模板详情：预览本地模板图片并提供 T29 裁剪入口。 -->
         <activity
             android:name=".TemplateDetailActivity"
+            android:exported="false" />
+
+        <!-- T29 应用内单矩形裁剪并保存 PNG，仅由模板详情页启动。 -->
+        <activity
+            android:name=".TemplateCropActivity"
             android:exported="false" />
 
         <!-- T01 只做服务声明与最小骨架，事件处理等 T10 业务不在本阶段实现。 -->

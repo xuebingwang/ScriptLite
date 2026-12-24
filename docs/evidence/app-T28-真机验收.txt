@@ -1,0 +1,27 @@
+== :app T28 真机验收（外部导入 PNG 到 templates/）==
+device: PPG-AN00 API 37
+wm size: Physical size: 1264x2800
+apk: app/build/outputs/apk/debug/app-debug.apk bytes=9488483 sha256=fe46999732a7db1debd77c0160fc165416ae1d4ceb49121249be7b337516c7d8
+[PASS] Manifest/版本核对通过：versionName=0.2.0-alpha、仅 SYSTEM_ALERT_WINDOW、无 INTERNET、TemplateCropActivity exported=false
+[install] adb install -r app/build/outputs/apk/debug/app-debug.apk
+Performing Streamed Install
+Success
+[seed] 已推送测试 PNG 到 /sdcard/Download/scriptlite-t28-import.png (162 bytes)
+[screenshot] docs/evidence/app-T28-privacy.png (446920 bytes)
+[PASS] 首次启动隐私门禁：显示隐私说明与权限清单，未同意前不进入主界面
+[screenshot] docs/evidence/app-T28-home.png (376932 bytes)
+[PASS] 同意隐私说明后进入主界面：底部四页导航保留
+[screenshot] docs/evidence/app-T28-templates-empty.png (208888 bytes)
+[PASS] 模板页空态展示“导入模板”入口（共 0 个模板文件）
+[picker] topResumedActivity=com.android.documentsui/.picker.PickActivity
+[screenshot] docs/evidence/app-T28-picker.png (146310 bytes)
+[screenshot] docs/evidence/app-T28-imported.png (181469 bytes)
+[PASS] 系统文件选择器导入成功：页面显示“已导入：scriptlite-t28-import.png”，列表展示 64×48
+[verify] /storage/emulated/0/Android/data/com.scriptlite.app/files/templates/scriptlite-t28-import.png 存在且字节一致 sha256=3c77139684156ad2cc10042409bc138e09008a991aca822f38222e55823eae20
+[PASS] 导入文件已落盘到应用本地 templates/，字节与源 PNG 完全一致
+[screenshot] docs/evidence/app-T28-templates-cleanup.png (223641 bytes)
+[screenshot] docs/evidence/app-T28-home-final.png (377754 bytes)
+[PASS] 清理导入文件与临时文件后，模板页恢复空态
+[PASS] 已安装 APK 版本号为 0.2.0-alpha
+[crash] logcat -b crash 无本应用 FATAL 记录
+RESULT: ALL PASS

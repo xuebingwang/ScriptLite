@@ -1,0 +1,45 @@
+== :app T29 真机验收（应用内单矩形裁剪并保存 PNG）==
+device: PPG-AN00 API 37
+wm size: Physical size: 1264x2800
+apk: app/build/outputs/apk/debug/app-debug.apk bytes=9488483 sha256=fe46999732a7db1debd77c0160fc165416ae1d4ceb49121249be7b337516c7d8
+[PASS] Manifest/版本核对通过：versionName=0.2.0-alpha、仅 SYSTEM_ALERT_WINDOW、无 INTERNET、TemplateCropActivity exported=false
+[install] adb install -r app/build/outputs/apk/debug/app-debug.apk
+Performing Streamed Install
+Success
+[seed] 已注入 t29-src.png (400x300) 与 t29-load.js
+[screenshot] docs/evidence/app-T29-privacy.png (447109 bytes)
+[PASS] 首次启动隐私门禁：显示隐私说明与权限清单，未同意前不进入主界面
+[screenshot] docs/evidence/app-T29-home.png (377177 bytes)
+[PASS] 同意隐私说明后进入主界面：底部四页导航保留
+[screenshot] docs/evidence/app-T29-templates-list.png (164796 bytes)
+[PASS] 模板页扫描到 t29-src.png（400×300）
+[screenshot] docs/evidence/app-T29-template-detail.png (138844 bytes)
+[screenshot] docs/evidence/app-T29-crop-empty.png (129768 bytes)
+[PASS] 模板详情进入应用内裁剪页：显示源模板信息、未选择选区与“保存裁剪”按钮
+[crop] view=(70, 523, 1194, 1993) display=(70.0,836.5,1124.0,843.0) drag=(294,1047)->(800,1426)
+[screenshot] docs/evidence/app-T29-crop-selected.png (138802 bytes)
+[PASS] 拖动选择单矩形成功：源图选区 (79,74) 181×136
+[screenshot] docs/evidence/app-T29-crop-saved.png (173340 bytes)
+[verify] /storage/emulated/0/Android/data/com.scriptlite.app/files/templates/t29-src_crop.png 存在，PNG 181x136 sha256=aeefc7c67f071d8bd04e454c8a0296e23652026acf6876761309cfd3de5361d1
+[PASS] 保存裁剪成功：templates/t29-src_crop.png 为有效 PNG，尺寸 181×136 与选区一致
+[screenshot] docs/evidence/app-T29-templates-after-crop.png (192546 bytes)
+[PASS] 返回模板列表：源模板与裁剪产物 t29-src_crop.png 均被扫描到（共 2 个）
+[settings] list item ScriptLite: (252, 1228, 805, 1304)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=false
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='com.scriptlite.app/com.scriptlite.a11y.ScriptAccessibilityService' accessibility_enabled='1'
+[settings] bound: Service[label=ScriptLite, feedbackType[FEEDBACK_GENERIC], capabilities=161, eventTypes=[TYPE_WINDOW_STATE_CHANGED, TYPE_WINDOW_CONTENT_CHANGED], notificationTimeout=100, requestA11yBtn=false]}
+[PASS] 经系统无障碍设置页开启 ScriptLite，准备验证脚本加载裁剪模板
+[screenshot] docs/evidence/app-T29-script-load.png (228006 bytes)
+[PASS] 脚本调用 findImage('t29-src_crop.png') 成功加载裁剪模板：load=null（未抛 TEMPLATE_NOT_FOUND）
+[settings] list item ScriptLite: (252, 1234, 805, 1310)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=true
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[settings] bound: }
+[screenshot] docs/evidence/app-T29-after-cleanup-settings.png (142845 bytes)
+[screenshot] docs/evidence/app-T29-home-final.png (407247 bytes)
+[PASS] 关闭服务并清理注入/裁剪文件后：脚本页/模板页恢复空态，设备状态恢复初始
+[PASS] 已安装 APK 版本号为 0.2.0-alpha
+[crash] logcat -b crash 无本应用 FATAL 记录
+RESULT: ALL PASS
