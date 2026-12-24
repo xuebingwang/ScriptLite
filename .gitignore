@@ -10,4 +10,12 @@ local.properties
 .DS_Store
 spikes/template-demo/build/generated/
 __pycache__/
-docs/evidence
+
+# 验收证据：文本验收记录 / manifest 核对 / 性能报告入库；
+# 截图（*.png）与 states JSON（*-states/）体积大，仅保留本机，不入库。
+# run_verify.sh 的临时与失败输出不入库。
+docs/evidence/*.run-*
+docs/evidence/*.failed-*
+docs/evidence/tmp*
+docs/evidence/*.png
+docs/evidence/*-states/

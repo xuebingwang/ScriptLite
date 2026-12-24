@@ -1,0 +1,16 @@
+== Spike C：core-script 最小脚本执行闭环 真机验收 ==
+device: HONOR PPG-AN00 API 37
+[state 01-run-all] running=False done=True passed=True lastError=None
+[PASS] 脚本全部用例通过：18/18 checks=true，QuickJS 2026-06-04
+[PASS] 默认配置：timeout=1000ms，memoryLimit=8MiB
+[PASS] 基础求值与宿主绑定：int/double/boolean/string 正确；hostAdd(20,22)=42、hostPackage() 返回应用包名、log 收到参数
+[PASS] stop：ScriptStoppedException（响应 0.8ms < 500ms），stop 后复用 evaluate(6*7)=42
+[PASS] timeout：ScriptTimeoutException（399.75ms，timeoutMs=400），超时后复用 evaluate(1+1)=2
+[PASS] JS 异常分类：ScriptEvaluationException（file=boom.js line=1 col=16 stack=true）
+[PASS] 内存上限 OOM 分类：ScriptEvaluationException（19.69ms，8MiB 上限生效），OOM 后复用 evaluate(2+2)=4
+[PASS] 协程取消分类：ScriptCancelledException，取消后复用 evaluate(3*3)=9
+[PASS] 生命周期：engine.close() 后 isClosed=true，继续调用抛 ScriptEngineClosedException
+[screenshot] docs/evidence/script-spike-result.png (346436 bytes)
+[state 02-rerun] running=False done=True passed=True lastError=None
+[PASS] 重复运行：再次触发 run_all 仍通过（应用内可重复执行）
+RESULT: ALL PASS

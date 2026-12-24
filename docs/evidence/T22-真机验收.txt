@@ -1,0 +1,59 @@
+== T22 图像转换与像素访问层真机验收 ==
+device: HONOR PPG-AN00 API 37
+t22 demo apk bytes: 2970354
+initial enabled_accessibility_services: 'com.scriptlite.spike.t22/com.scriptlite.spike.t22.T22Service'
+[settings] list item ScriptLite T22 Normal: (252, 2704, 805, 2800)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=true
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[settings] bound: }
+[state 01-self-tests] selfTests(done=True,pass=True,n=7) flow(done=False,pass=False,n=0) pixelCache(gen=None,has=False,copy=0,reuse=0,release=0) screenshotCache(gen=0,has=False,recycled=0) service(connected=False,status=DISCONNECTED) logs=8
+  [PASS] self.rgba_argb_roundtrip: 0x78123456 往返 + 通道解析 + 越界校验
+  [PASS] self.bitmap_pixelbuffer_channels_alpha: 3x2 ARGB_8888：尺寸/stride/4 通道/alpha 与 Bitmap.getPixel 逐像素一致；toBitmap 整图与 region 往返一致；半透明采样=0x80FF0000；源 Bitmap 回收后仍可读；release 后访问抛 IllegalStateException
+  [PASS] self.from_pixels_wrap_stride: fromPixels 拷贝独立 / wrap 零拷贝借用；stride=5 行尾 padding 不参与读取；getPixels destStride/offset 正确；crop 紧凑；灰度与手工公式一致；toBitmap(stride>width) 正确；wrap.release 不影响原数组
+  [PASS] self.region_read_boundaries: clipRegion 自动裁剪；crop 左上/右下越界裁剪正确；空/完全越界抛 IllegalArgumentException；getPixels 严格边界与 destStride/offset；单像素越界抛 IndexOutOfBoundsException
+  [PASS] self.gray_consistency: 64x48 伪随机 ARGB：PixelBuffer.toGrayImage 与 GrayImages.fromBitmap 整图 3072 像素完全一致；region(7,5,40,30) 33x25 完全一致；GrayImage→PixelBuffer(r=g=b, a=255)→GrayImage 往返一致
+  [PASS] self.template_matcher_pixelbuffer_boundary: 64x48 源图/16x16 模板：PixelBuffer 重载命中 (20,12) score=1.0，与 Bitmap 重载坐标/分数一致；prepare(PixelBuffer) 可用；region 裁剪/越界/模板过大语义正确
+  [PASS] self.pixel_buffer_cache_selfcheck: acquire 同 generation 复用同一实例（copy=1, reuse=1）；换代释放旧 buffer（copy=2, release=1）；invalidate 释放并清空（release=2）；已释放访问抛 IllegalStateException
+  [self] 7/7 PASS
+[PASS] 图像自检（未启用无障碍）：7/7 PASS —— Rgba↔ARGB 往返与越界、Bitmap↔PixelBuffer 尺寸/4 通道/alpha/半透明/源回收后仍可读/release 后拒绝访问、fromPixels 拷贝 vs wrap 借用/stride 行尾 padding/crop/getPixels、区域自动裁剪与边界异常、灰度整图与区域同 GrayImages.fromBitmap 逐像素一致、GrayImage↔PixelBuffer 往返、模板匹配 PixelBuffer 重载与 Bitmap 结果一致、PixelBufferCache 复用/换代/失效
+[screenshot] docs/evidence/T22-self-tests.png (702041 bytes)
+[screenshot] docs/evidence/T22-self-tests-status.png (724402 bytes)
+[settings] list item ScriptLite T22 Normal: (252, 2695, 805, 2800)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=false
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='com.scriptlite.spike.t22/com.scriptlite.spike.t22.T22Service' accessibility_enabled='1'
+[settings] bound: Service[label=ScriptLite T22 Normal, feedbackType[FEEDBACK_GENERIC], capabilities=161, eventTypes=[TYPE_WINDOW_STATE_CHANGED, TYPE_WINDOW_CONTENT_CHANGED], notificationTimeout=100, requestA11yBtn=false]}
+[state 02-connected] selfTests(done=True,pass=True,n=7) flow(done=False,pass=False,n=0) pixelCache(gen=None,has=False,copy=0,reuse=0,release=0) screenshotCache(gen=0,has=False,recycled=0) service(connected=True,status=CONNECTED) logs=12
+[PASS] 开启 T22 Normal 服务：CONNECTED、T21 缓存为空，等待真实截图帧流程
+[screenshot] docs/evidence/T22-connected.png (702041 bytes)
+[state 03-frame-flow] selfTests(done=True,pass=True,n=7) flow(done=True,pass=True,n=17) pixelCache(gen=None,has=False,copy=2,reuse=2,release=2) screenshotCache(gen=2,has=False,recycled=2) service(connected=True,status=CONNECTED) logs=43
+  [PASS] flow.frame1_cache_success: source=REFRESH gen=1 size=1264x2800 elapsed=59ms ageMs=0 mainThread=true
+  [PASS] flow.pixelbuffer_acquire_first: gen=1 1264x2800 stride=1264 owned=true 全量拷贝耗时=108ms copyCount=1
+  [PASS] flow.pixelbuffer_matches_frame_bitmap: 抽样 4 个坐标 argb/rgb/alpha 与 frame.bitmap.getPixel 完全一致
+  [PASS] flow.pixelbuffer_reuse_same_generation: 再次 acquire 返回同一实例，未新增拷贝（copyCount=1，reuseCount=1，复用耗时=2187ns）
+  [PASS] flow.pixel_access_speed: 10000 次 rgbAt 耗时=10086875ns（约 1008.7ns/次）
+  [PASS] flow.gray_full_frame_consistency: 整帧 1264x2800（3539200 像素）灰度与 GrayImages.fromBitmap 完全一致，耗时=63ms
+  [PASS] flow.region_crop_matches_frame: region (100,200,300,400) 200x200 裁剪为自有 buffer，与 Bitmap.getPixels 全部 40000 像素一致，耗时=0ms
+  [PASS] flow.region_gray_consistency: region (100,200,300,400) 200x200 灰度与 GrayImages.fromBitmap(region) 全部 40000 像素一致，耗时=0ms
+  [PASS] flow.frame_bitmap_valid_before_invalidate: 回调返回后缓存帧 Bitmap 仍有效（T21 持有），PixelBuffer 读取一致
+  [PASS] flow.frame_bitmap_recycled_after_cache_invalidate: 缓存失效后旧帧 Bitmap 已回收（isRecycled=true, recycledCount 0→1）
+  [PASS] flow.pixelbuffer_alive_after_frame_recycle: 旧帧 Bitmap 回收后 PixelBuffer 仍可读（无悬空引用），像素保持 0xFFF5F7FB
+  [PASS] flow.pixelbuffer_released_by_pixel_cache_invalidate: invalidate 后旧 buffer 释放（releaseCount=1），访问抛 IllegalStateException
+  [PASS] flow.frame2_cache_success: source=REFRESH gen=2 size=1264x2800 elapsed=41ms mainThread=true
+  [PASS] flow.pixelbuffer_acquire_second_frame: 新 generation=2 触发一次新拷贝（copyCount=2，耗时=131ms）
+  [PASS] flow.pixelbuffer_reuse_second_generation: 新帧再次 acquire 复用同一实例（reuseCount=2，耗时=2031ns）
+  [PASS] flow.flow_cleanup_releases_pixelbuffer: 收尾 invalidate：新 buffer 释放（releaseCount=2），T21 缓存清空
+  [PASS] flow.frame2_bitmap_recycled_after_callback: 第二帧回调返回后 Bitmap 已回收（recycledCount 0→2），T21 缓存为空
+  [flow] 17/17 PASS
+[PASS] 真实缓存帧流程：17/17 PASS —— 1264x2800 帧 gen=1→gen=2；同一 generation 二次 acquire 复用同一实例（copyCount=2 每帧仅 1 次全量拷贝，reuseCount=2，首帧拷贝 108ms、复用 2187ns、单像素读取约 1008.7ns）；抽样 4 坐标与 frame.bitmap.getPixel 一致；整帧灰度与 GrayImages.fromBitmap 一致（63ms）；region (100,200,300,400) 200x200 裁剪与灰度同 Bitmap 一致（0ms/0ms）；invalidate 后缓存帧 Bitmap 回收但 PixelBuffer 仍可读（无悬空）；pixelCache.invalidate 后旧 buffer 释放；两帧结束后 T21 缓存清空（recycledCount=2），pixelCache copy=2/reuse=2/release=2 无泄漏
+[screenshot] docs/evidence/T22-frame-flow-status.png (705195 bytes)
+[settings] list item ScriptLite T22 Normal: (252, 2685, 805, 2800)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=true
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[settings] bound: }
+[state 04-disconnected] selfTests(done=True,pass=True,n=7) flow(done=True,pass=True,n=17) pixelCache(gen=None,has=False,copy=2,reuse=2,release=2) screenshotCache(gen=2,has=False,recycled=2) service(connected=False,status=DISCONNECTED) logs=70
+[PASS] 清理：关闭 ScriptLite T22 Normal 测试服务，设备无残留 T22 无障碍服务，缓存为空
+[screenshot] docs/evidence/T22-disconnected.png (705051 bytes)
+RESULT: ALL PASS

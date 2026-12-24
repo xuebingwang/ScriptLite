@@ -1,0 +1,207 @@
+== :app 阶段 B 完整自检真机验收 ==
+device: HONOR PPG-AN00 API 37
+wm size: Physical size: 1264x2800
+apk: app/build/outputs/apk/debug/app-debug.apk bytes=9465115 sha256=d65f3de1f15688d5c6f880d3a215e26f0268df1d2ddf5e7a60d1eeca0de26b2a
+initial enabled_accessibility_services='' accessibility_enabled='0'
+[install] adb install -r app/build/outputs/apk/debug/app-debug.apk
+Performing Streamed Install
+Success
+[screenshot] docs/evidence/app-stageB-privacy.png (450736 bytes)
+[PASS] 首次启动隐私门禁：显示隐私说明与权限清单，未同意前不进入主界面
+[screenshot] docs/evidence/app-stageB-home-disconnected.png (381186 bytes)
+[PASS] 同意隐私说明后进入主界面：底部四页导航保留，首页展示 T11 DISABLED 引导与阶段 B 入口
+[screenshot] docs/evidence/app-stageB-stageb-disconnected-idle.png (350932 bytes)
+[PASS] 进入阶段 B 页：目标 A (84, 527, 204, 617) 120x90、目标 B (364, 536, 460, 608) 96x72 1:1 不重叠，手势目标 (56, 666, 1208, 1051) 可读/可点击
+[state 01-disconnected] fullChain(done=True,pass=True,phase=disconnected,checks=24,failed=0) service(connected=False,status=DISCONNECTED) logs=34
+  [PASS] disconnected.guide_disconnected: 未连接引导：state=DISABLED title=无障碍服务未开启 action=去开启无障碍设置 needsSettings=true
+  [PASS] disconnected.disconnected_screenshot_not_connected: 服务未连接时 ScreenshotCache.get 返回 Failure(NOT_CONNECTED)：无障碍服务未连接（未开启、已被系统解绑或服务已销毁）；elapsed=4ms，主线程回调，未崩溃
+  [PASS] disconnected.disconnected_node_read_not_connected: 服务未连接时 AccessibilityNodeReader.readActiveWindow（默认/maxDepth=1/maxNodes=3）均返回 Failure(NOT_CONNECTED)，未崩溃
+  [PASS] disconnected.node_invalid_limits_rejected: NodeReadLimits 非法参数：maxDepth=-1 / maxNodes=0 均抛 IllegalArgumentException
+  [PASS] disconnected.disconnected_gesture_not_connected: 服务未连接时 AccessibilityGestureExecutor.click 回调 Failure(NOT_CONNECTED)，主线程异步回调，未崩溃
+  [PASS] disconnected.script_basicInt: 脚本用例 basicInt 通过
+  [PASS] disconnected.script_basicDouble: 脚本用例 basicDouble 通过
+  [PASS] disconnected.script_basicBoolean: 脚本用例 basicBoolean 通过
+  [PASS] disconnected.script_basicString: 脚本用例 basicString 通过
+  [PASS] disconnected.script_hostBridgeSum: 脚本用例 hostBridgeSum 通过
+  [PASS] disconnected.script_hostBridgePackage: 脚本用例 hostBridgePackage 通过
+  [PASS] disconnected.script_hostLogReceived: 脚本用例 hostLogReceived 通过
+  [PASS] disconnected.script_stopTyped: 脚本用例 stopTyped 通过
+  [PASS] disconnected.script_stopReuse: 脚本用例 stopReuse 通过
+  [PASS] disconnected.script_timeoutTyped: 脚本用例 timeoutTyped 通过
+  [PASS] disconnected.script_timeoutReuse: 脚本用例 timeoutReuse 通过
+  [PASS] disconnected.script_jsErrorTyped: 脚本用例 jsErrorTyped 通过
+  [PASS] disconnected.script_memoryTyped: 脚本用例 memoryTyped 通过
+  [PASS] disconnected.script_memoryReuse: 脚本用例 memoryReuse 通过
+  [PASS] disconnected.script_cancelTyped: 脚本用例 cancelTyped 通过
+  [PASS] disconnected.script_reuseAfterCancel: 脚本用例 reuseAfterCancel 通过
+  [PASS] disconnected.script_engineClosed: 脚本用例 engineClosed 通过
+  [PASS] disconnected.script_closedCallTyped: 脚本用例 closedCallTyped 通过
+  [PASS] disconnected.script_suite_all_pass: core-script 脚本执行：18 项全部通过（宿主绑定/stop/timeout/JS 错误/OOM/协程取消/复用/close 后异常）
+  [disconnected] 24/24 PASS
+[screenshot] docs/evidence/app-stageB-stageb-disconnected.png (613788 bytes)
+[PASS] 未连接一键链路 24/24 PASS：引导 DISABLED，ScreenshotCache 返回 Failure(NOT_CONNECTED)，节点读取（默认/maxDepth=1/maxNodes=3）均 NOT_CONNECTED，手势回调 Failure(NOT_CONNECTED)，core-script 18/18 用例 PASS（未崩溃）
+[screenshot] docs/evidence/app-stageB-settings.png (145806 bytes)
+[PASS] 阶段 B 页“去开启无障碍”按钮跳转到系统无障碍设置页（com.android.settings）
+[settings] list item ScriptLite: (252, 1209, 805, 1285)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=false
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='com.scriptlite.app/com.scriptlite.a11y.ScriptAccessibilityService' accessibility_enabled='1'
+[settings] bound: Service[label=ScriptLite, feedbackType[FEEDBACK_GENERIC], capabilities=161, eventTypes=[TYPE_WINDOW_STATE_CHANGED, TYPE_WINDOW_CONTENT_CHANGED], notificationTimeout=100, requestA11yBtn=false]}
+[screenshot] docs/evidence/app-stageB-home-connected.png (387407 bytes)
+[home] connected primary button center=(631,1728)
+[PASS] 经系统无障碍设置页开启 ScriptLite：首页无障碍状态刷新为 CONNECTED 并展示 T11 已开启引导（HONOR uiautomator dump 会瞬时解绑/重绑服务，故首页已连接态以截图 + StageB 状态 JSON 联合核对）
+[home] primary button center=(631,1728)
+[PASS] 阶段 B 页服务状态 CONNECTED：guide=CONNECTED、configWarnings=[]、capabilities=161、lastError=null、T21 缓存为空
+[state 03-connected-full] fullChain(done=True,pass=True,phase=connected,checks=42,failed=0) service(connected=True,status=CONNECTED) logs=80
+  [PASS] connected.guide_connected: 已连接引导：state=CONNECTED title=无障碍服务已开启 action=打开系统无障碍设置 needsSettings=false
+  [PASS] connected.screenshot_frame_success: ScreenshotCache.get 成功：source=REFRESH gen=1 size=1264x2800 elapsed=51ms 主线程回调
+  [PASS] connected.targets_visible: 目标 A (84,527)-(204,617) 120x90；目标 B (364,536)-(460,608) 96x72；手势目标 (56,666)-(1208,1051)；均位于 1264x2800 截图内
+  [PASS] connected.pixelbuffer_acquire_single_copy: PixelBufferCache.acquire：gen=1 1264x2800 stride=1264 全量拷贝一次耗时=69.22ms（copyCount=1）
+  [PASS] connected.find_image_a_default_ncc090: findImage A 默认 NCC@0.90 在 region=(60,503,228,641) 命中 (84,527) score=0.9999；searchedPixels=23184 elapsed=22.097ms
+  [PASS] connected.find_image_b_default_ncc090: findImage B 默认 NCC@0.90 在 region=(340,512,484,632) 命中 (364,536) score=0.9999；searchedPixels=17280 elapsed=2.620ms
+  [PASS] connected.find_image_not_found_returns_null: 不存在的模板 C 40x30 在 region=(60,503,228,641) 返回 null（hitCount=0, bestScore=null）
+  [PASS] connected.find_color_a_tolerance: findColor(#7A1FA2, tol=2, region=(60,503,228,641)) 命中 (84,527) score=1.0000 scanned=4057/23184 elapsed=0.414ms
+  [PASS] connected.find_color_b_tolerance: findColor(#1FA27A, tol=2, region=(340,512,484,632)) 命中 (364,536) score=0.9961 scanned=3481/17280 elapsed=0.346ms
+  [PASS] connected.find_color_not_found_returns_null: findColor(#7A1FA2, tol=2) 在 region=(340,512,484,632) 返回 null（hitCount=0, scanned=17280）
+  [PASS] connected.coords_consistent_find_image_and_find_color: 坐标一致：A findImage=(84,527)、findColor=(84,527)；B findImage=(364,536)、findColor=(364,536)
+  [PASS] connected.node_read_default_success: 默认节点读取成功：nodeCount=13 maxDepthReached=2 maxDepth=32 maxNodes=1000 truncated=false；rootPackage=com.scriptlite.app；找到 stageb_gesture_target（clickable=true，desc=stagebGestureTarget）
+  [PASS] connected.node_read_limit_depth_truncated: maxDepth=1 截断：nodeCount=2 maxDepthReached=1 truncated=true
+  [PASS] connected.node_read_limit_nodes_truncated: maxNodes=3 截断：nodeCount=3 maxDepthReached=2 truncated=true
+  [PASS] connected.node_invalid_limits_rejected: NodeReadLimits 非法参数：maxDepth=-1 / maxNodes=0 均抛 IllegalArgumentException
+  [PASS] connected.gesture_click_success: 真实 click 成功：回调 Success(CLICK) 主线程，目标 (632.0,858.5)，点击计数 0→1
+  [PASS] connected.gesture_swipe_success: 真实 swipe 成功：回调 Success(SWIPE) 主线程，路径 (286.4,858.5)→(977.6,858.5) duration=250ms
+  [PASS] connected.gesture_long_press_success: 真实 longPress 成功：回调 Success(LONG_PRESS) 主线程，长按计数 0→1
+  [PASS] connected.gesture_cancel_semantics: GestureRequest.cancel() 回调 Failure(GESTURE_CANCELLED, cancelled=true)，主线程回调，cancelCount 0→1；取消语义：已派发到系统的在途手势仍可能完成（Android 无直接取消系统手势 API）
+  [PASS] connected.gesture_timeout_classified: timeoutMs=1ms 回调 Failure(GESTURE_TIMEOUT, timedOut=true, cancelled=false)，主线程回调，timeoutCount 0→1
+  [PASS] connected.gesture_invalid_params_rejected: 非法参数：NaN 坐标 / swipe duration=0 / timeout=0 / longPress duration<0 均抛 IllegalArgumentException
+  [PASS] connected.gesture_stats_recorded: 手势统计：success +3 / failure +2 / cancel +1 / timeout +1
+  [PASS] connected.script_basicInt: 脚本用例 basicInt 通过
+  [PASS] connected.script_basicDouble: 脚本用例 basicDouble 通过
+  [PASS] connected.script_basicBoolean: 脚本用例 basicBoolean 通过
+  [PASS] connected.script_basicString: 脚本用例 basicString 通过
+  [PASS] connected.script_hostBridgeSum: 脚本用例 hostBridgeSum 通过
+  [PASS] connected.script_hostBridgePackage: 脚本用例 hostBridgePackage 通过
+  [PASS] connected.script_hostLogReceived: 脚本用例 hostLogReceived 通过
+  [PASS] connected.script_stopTyped: 脚本用例 stopTyped 通过
+  [PASS] connected.script_stopReuse: 脚本用例 stopReuse 通过
+  [PASS] connected.script_timeoutTyped: 脚本用例 timeoutTyped 通过
+  [PASS] connected.script_timeoutReuse: 脚本用例 timeoutReuse 通过
+  [PASS] connected.script_jsErrorTyped: 脚本用例 jsErrorTyped 通过
+  [PASS] connected.script_memoryTyped: 脚本用例 memoryTyped 通过
+  [PASS] connected.script_memoryReuse: 脚本用例 memoryReuse 通过
+  [PASS] connected.script_cancelTyped: 脚本用例 cancelTyped 通过
+  [PASS] connected.script_reuseAfterCancel: 脚本用例 reuseAfterCancel 通过
+  [PASS] connected.script_engineClosed: 脚本用例 engineClosed 通过
+  [PASS] connected.script_closedCallTyped: 脚本用例 closedCallTyped 通过
+  [PASS] connected.script_suite_all_pass: core-script 脚本执行：18 项全部通过（宿主绑定/stop/timeout/JS 错误/OOM/协程取消/复用/close 后异常）
+  [PASS] connected.cleanup_releases_buffer_and_frame: 收尾 invalidate：T21 缓存清空并回收旧帧（recycledCount 0→1）；PixelBuffer 释放（releaseCount=1，copyCount=1），无泄漏
+  [connected] 42/42 PASS
+[screenshot] docs/evidence/app-stageB-stageb-connected-result.png (480162 bytes)
+[screenshot] docs/evidence/app-stageB-stageb-connected-status.png (665927 bytes)
+[PASS] 已连接一键完整链路 42/42 PASS：截图 1264x2800 gen=1（51ms、主线程回调）；PixelBuffer copyCount=1（仅 +1）；findImage A 84,527 score=0.9999、B 364,536 score=0.9999（默认 NCC@0.90）；findColor 容差 2 命中 A/B 且与 findImage 坐标一致；节点默认读取 nodeCount=13 truncated=false，maxDepth=1 / maxNodes=3 均 truncated=true；手势 click/swipe/longPress 成功（点击计数 1、长按计数 1），cancel=GESTURE_CANCELLED（在途手势仍可能完成）、timeout=GESTURE_TIMEOUT；core-script 18/18 PASS；耗时 screenshot=51ms findImage=27.53ms findColor=2.35ms nodeRead=2.92ms gesture=3694ms script=757ms total=4648ms；收尾释放 buffer 并回收旧帧，无泄漏
+[settings] list item ScriptLite: (252, 1206, 805, 1282)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=true
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[settings] bound: }
+[screenshot] docs/evidence/app-stageB-home-disconnect-prompt.png (410416 bytes)
+[PASS] 关闭 ScriptLite 无障碍服务后：首页恢复 DISCONNECTED，并展示 T14 断连提示（含“重新开启”）
+[screenshot] docs/evidence/app-stageB-stageb-disconnect-prompt.png (479924 bytes)
+[PASS] 阶段 B 页 T14 断连状态：recovery.showDisconnectPrompt=true，prompt=“服务被系统解绑或已关闭（UNBOUND），请前往系统无障碍设置重新开启 ScriptLite。”，disconnectCount 6→15，状态广播记录 DISCONNECTED
+[state 05-disconnected-after-drop] fullChain(done=True,pass=True,phase=disconnected,checks=24,failed=0) service(connected=False,status=DISCONNECTED) logs=80
+  [PASS] disconnected-after-drop.guide_disconnected: 未连接引导：state=DISABLED title=无障碍服务未开启 action=去开启无障碍设置 needsSettings=true
+  [PASS] disconnected-after-drop.disconnected_screenshot_not_connected: 服务未连接时 ScreenshotCache.get 返回 Failure(NOT_CONNECTED)：无障碍服务未连接（未开启、已被系统解绑或服务已销毁）；elapsed=11ms，主线程回调，未崩溃
+  [PASS] disconnected-after-drop.disconnected_node_read_not_connected: 服务未连接时 AccessibilityNodeReader.readActiveWindow（默认/maxDepth=1/maxNodes=3）均返回 Failure(NOT_CONNECTED)，未崩溃
+  [PASS] disconnected-after-drop.node_invalid_limits_rejected: NodeReadLimits 非法参数：maxDepth=-1 / maxNodes=0 均抛 IllegalArgumentException
+  [PASS] disconnected-after-drop.disconnected_gesture_not_connected: 服务未连接时 AccessibilityGestureExecutor.click 回调 Failure(NOT_CONNECTED)，主线程异步回调，未崩溃
+  [PASS] disconnected-after-drop.script_basicInt: 脚本用例 basicInt 通过
+  [PASS] disconnected-after-drop.script_basicDouble: 脚本用例 basicDouble 通过
+  [PASS] disconnected-after-drop.script_basicBoolean: 脚本用例 basicBoolean 通过
+  [PASS] disconnected-after-drop.script_basicString: 脚本用例 basicString 通过
+  [PASS] disconnected-after-drop.script_hostBridgeSum: 脚本用例 hostBridgeSum 通过
+  [PASS] disconnected-after-drop.script_hostBridgePackage: 脚本用例 hostBridgePackage 通过
+  [PASS] disconnected-after-drop.script_hostLogReceived: 脚本用例 hostLogReceived 通过
+  [PASS] disconnected-after-drop.script_stopTyped: 脚本用例 stopTyped 通过
+  [PASS] disconnected-after-drop.script_stopReuse: 脚本用例 stopReuse 通过
+  [PASS] disconnected-after-drop.script_timeoutTyped: 脚本用例 timeoutTyped 通过
+  [PASS] disconnected-after-drop.script_timeoutReuse: 脚本用例 timeoutReuse 通过
+  [PASS] disconnected-after-drop.script_jsErrorTyped: 脚本用例 jsErrorTyped 通过
+  [PASS] disconnected-after-drop.script_memoryTyped: 脚本用例 memoryTyped 通过
+  [PASS] disconnected-after-drop.script_memoryReuse: 脚本用例 memoryReuse 通过
+  [PASS] disconnected-after-drop.script_cancelTyped: 脚本用例 cancelTyped 通过
+  [PASS] disconnected-after-drop.script_reuseAfterCancel: 脚本用例 reuseAfterCancel 通过
+  [PASS] disconnected-after-drop.script_engineClosed: 脚本用例 engineClosed 通过
+  [PASS] disconnected-after-drop.script_closedCallTyped: 脚本用例 closedCallTyped 通过
+  [PASS] disconnected-after-drop.script_suite_all_pass: core-script 脚本执行：18 项全部通过（宿主绑定/stop/timeout/JS 错误/OOM/协程取消/复用/close 后异常）
+  [disconnected-after-drop] 24/24 PASS
+[screenshot] docs/evidence/app-stageB-stageb-disconnected-after-drop.png (479349 bytes)
+[PASS] 断连后失败路径再次 24/24 PASS：截图/节点/手势均 NOT_CONNECTED、脚本 18/18 PASS，断连提示保持可观测
+[settings] list item ScriptLite: (252, 1246, 805, 1322)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=false
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='com.scriptlite.app/com.scriptlite.a11y.ScriptAccessibilityService' accessibility_enabled='1'
+[settings] bound: Service[label=ScriptLite, feedbackType[FEEDBACK_GENERIC], capabilities=161, eventTypes=[TYPE_WINDOW_STATE_CHANGED, TYPE_WINDOW_CONTENT_CHANGED], notificationTimeout=100, requestA11yBtn=false]}
+[screenshot] docs/evidence/app-stageB-home-reconnected.png (388123 bytes)
+[home] reconnected primary button center=(631,1728)
+[PASS] 重新开启 ScriptLite 无障碍服务后：首页恢复 CONNECTED 并展示 T14 连接已恢复提示（首页已连接态以截图 + StageB 状态 JSON 联合核对）
+[home] primary button center=(631,1728)
+[screenshot] docs/evidence/app-stageB-stageb-reconnected.png (479643 bytes)
+[PASS] 阶段 B 页 T14 重连恢复：recovery.recovered=true，showDisconnectPrompt=false/prompt=null，reconnectCount 14→19，guide=CONNECTED
+[state 07-connected-after-reconnect] fullChain(done=True,pass=True,phase=connected,checks=42,failed=0) service(connected=True,status=CONNECTED) logs=80
+  [PASS] connected-after-reconnect.guide_connected: 已连接引导：state=CONNECTED title=无障碍服务已开启 action=打开系统无障碍设置 needsSettings=false
+  [PASS] connected-after-reconnect.screenshot_frame_success: ScreenshotCache.get 成功：source=REFRESH gen=2 size=1264x2800 elapsed=57ms 主线程回调
+  [PASS] connected-after-reconnect.targets_visible: 目标 A (84,527)-(204,617) 120x90；目标 B (364,536)-(460,608) 96x72；手势目标 (56,666)-(1208,1051)；均位于 1264x2800 截图内
+  [PASS] connected-after-reconnect.pixelbuffer_acquire_single_copy: PixelBufferCache.acquire：gen=2 1264x2800 stride=1264 全量拷贝一次耗时=106.91ms（copyCount=2）
+  [PASS] connected-after-reconnect.find_image_a_default_ncc090: findImage A 默认 NCC@0.90 在 region=(60,503,228,641) 命中 (84,527) score=0.9999；searchedPixels=23184 elapsed=9.074ms
+  [PASS] connected-after-reconnect.find_image_b_default_ncc090: findImage B 默认 NCC@0.90 在 region=(340,512,484,632) 命中 (364,536) score=0.9999；searchedPixels=17280 elapsed=3.188ms
+  [PASS] connected-after-reconnect.find_image_not_found_returns_null: 不存在的模板 C 40x30 在 region=(60,503,228,641) 返回 null（hitCount=0, bestScore=null）
+  [PASS] connected-after-reconnect.find_color_a_tolerance: findColor(#7A1FA2, tol=2, region=(60,503,228,641)) 命中 (84,527) score=1.0000 scanned=4057/23184 elapsed=0.892ms
+  [PASS] connected-after-reconnect.find_color_b_tolerance: findColor(#1FA27A, tol=2, region=(340,512,484,632)) 命中 (364,536) score=0.9961 scanned=3481/17280 elapsed=0.818ms
+  [PASS] connected-after-reconnect.find_color_not_found_returns_null: findColor(#7A1FA2, tol=2) 在 region=(340,512,484,632) 返回 null（hitCount=0, scanned=17280）
+  [PASS] connected-after-reconnect.coords_consistent_find_image_and_find_color: 坐标一致：A findImage=(84,527)、findColor=(84,527)；B findImage=(364,536)、findColor=(364,536)
+  [PASS] connected-after-reconnect.node_read_default_success: 默认节点读取成功：nodeCount=13 maxDepthReached=2 maxDepth=32 maxNodes=1000 truncated=false；rootPackage=com.scriptlite.app；找到 stageb_gesture_target（clickable=true，desc=stagebGestureTarget）
+  [PASS] connected-after-reconnect.node_read_limit_depth_truncated: maxDepth=1 截断：nodeCount=2 maxDepthReached=1 truncated=true
+  [PASS] connected-after-reconnect.node_read_limit_nodes_truncated: maxNodes=3 截断：nodeCount=3 maxDepthReached=2 truncated=true
+  [PASS] connected-after-reconnect.node_invalid_limits_rejected: NodeReadLimits 非法参数：maxDepth=-1 / maxNodes=0 均抛 IllegalArgumentException
+  [PASS] connected-after-reconnect.gesture_click_success: 真实 click 成功：回调 Success(CLICK) 主线程，目标 (632.0,858.5)，点击计数 0→1
+  [PASS] connected-after-reconnect.gesture_swipe_success: 真实 swipe 成功：回调 Success(SWIPE) 主线程，路径 (286.4,858.5)→(977.6,858.5) duration=250ms
+  [PASS] connected-after-reconnect.gesture_long_press_success: 真实 longPress 成功：回调 Success(LONG_PRESS) 主线程，长按计数 0→1
+  [PASS] connected-after-reconnect.gesture_cancel_semantics: GestureRequest.cancel() 回调 Failure(GESTURE_CANCELLED, cancelled=true)，主线程回调，cancelCount 1→2；取消语义：已派发到系统的在途手势仍可能完成（Android 无直接取消系统手势 API）
+  [PASS] connected-after-reconnect.gesture_timeout_classified: timeoutMs=1ms 回调 Failure(GESTURE_TIMEOUT, timedOut=true, cancelled=false)，主线程回调，timeoutCount 1→2
+  [PASS] connected-after-reconnect.gesture_invalid_params_rejected: 非法参数：NaN 坐标 / swipe duration=0 / timeout=0 / longPress duration<0 均抛 IllegalArgumentException
+  [PASS] connected-after-reconnect.gesture_stats_recorded: 手势统计：success +3 / failure +2 / cancel +1 / timeout +1
+  [PASS] connected-after-reconnect.script_basicInt: 脚本用例 basicInt 通过
+  [PASS] connected-after-reconnect.script_basicDouble: 脚本用例 basicDouble 通过
+  [PASS] connected-after-reconnect.script_basicBoolean: 脚本用例 basicBoolean 通过
+  [PASS] connected-after-reconnect.script_basicString: 脚本用例 basicString 通过
+  [PASS] connected-after-reconnect.script_hostBridgeSum: 脚本用例 hostBridgeSum 通过
+  [PASS] connected-after-reconnect.script_hostBridgePackage: 脚本用例 hostBridgePackage 通过
+  [PASS] connected-after-reconnect.script_hostLogReceived: 脚本用例 hostLogReceived 通过
+  [PASS] connected-after-reconnect.script_stopTyped: 脚本用例 stopTyped 通过
+  [PASS] connected-after-reconnect.script_stopReuse: 脚本用例 stopReuse 通过
+  [PASS] connected-after-reconnect.script_timeoutTyped: 脚本用例 timeoutTyped 通过
+  [PASS] connected-after-reconnect.script_timeoutReuse: 脚本用例 timeoutReuse 通过
+  [PASS] connected-after-reconnect.script_jsErrorTyped: 脚本用例 jsErrorTyped 通过
+  [PASS] connected-after-reconnect.script_memoryTyped: 脚本用例 memoryTyped 通过
+  [PASS] connected-after-reconnect.script_memoryReuse: 脚本用例 memoryReuse 通过
+  [PASS] connected-after-reconnect.script_cancelTyped: 脚本用例 cancelTyped 通过
+  [PASS] connected-after-reconnect.script_reuseAfterCancel: 脚本用例 reuseAfterCancel 通过
+  [PASS] connected-after-reconnect.script_engineClosed: 脚本用例 engineClosed 通过
+  [PASS] connected-after-reconnect.script_closedCallTyped: 脚本用例 closedCallTyped 通过
+  [PASS] connected-after-reconnect.script_suite_all_pass: core-script 脚本执行：18 项全部通过（宿主绑定/stop/timeout/JS 错误/OOM/协程取消/复用/close 后异常）
+  [PASS] connected-after-reconnect.cleanup_releases_buffer_and_frame: 收尾 invalidate：T21 缓存清空并回收旧帧（recycledCount 1→2）；PixelBuffer 释放（releaseCount=2，copyCount=2），无泄漏
+  [connected-after-reconnect] 42/42 PASS
+[screenshot] docs/evidence/app-stageB-stageb-connected-after-reconnect.png (480908 bytes)
+[screenshot] docs/evidence/app-stageB-stageb-connected-after-reconnect-status.png (666146 bytes)
+[PASS] 重连后完整链路再次 42/42 PASS：截图 1264x2800、节点/手势/脚本全部恢复可用
+[settings] list item ScriptLite: (252, 1209, 805, 1285)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=true
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[settings] bound: }
+[screenshot] docs/evidence/app-stageB-home-after-cleanup.png (411711 bytes)
+[PASS] 验收结束关闭 ScriptLite 无障碍服务：首页恢复 DISCONNECTED
+final enabled_accessibility_services='' accessibility_enabled='0'
+[crash] logcat -b crash 无本应用 FATAL 记录；pid=28829
+[PASS] 设备状态恢复：产品无障碍服务关闭、enabled_accessibility_services 与 accessibility_enabled 恢复初始值；无崩溃
+RESULT: ALL PASS

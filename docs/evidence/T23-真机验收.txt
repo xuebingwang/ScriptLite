@@ -1,0 +1,58 @@
+== T23 findColor() 区域+阈值真机验收 ==
+device: HONOR PPG-AN00 API 37
+t23 demo apk bytes: 3108743
+initial enabled_accessibility_services: 'com.scriptlite.spike.t23/com.scriptlite.spike.t23.T23Service'
+[settings] list item ScriptLite T23 Normal: (252, 966, 805, 1115)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=true
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[settings] bound: }
+[state 01-self-tests] selfTests(done=True,pass=True,n=11) flow(done=False,pass=False,n=0) pixelCache(gen=None,has=False,copy=0,reuse=0,release=0) screenshotCache(gen=0,has=False,recycled=0) service(connected=False,status=DISCONNECTED) logs=12
+  [PASS] self.exact_hit_and_absolute_coords: 8x6 目标(3,2)：全图命中 (3,2) score=1.0，scanned=20（首命中提前结束）；region(2,1,6,5) 返回源图绝对坐标 (3,2)，scanned=6，searchedRegion=Rect(2, 1 - 6, 5)
+  [PASS] self.not_found_and_region_errors: 目标在 (1,1)，搜索 region(2,0,6,5) 返回 null 且 scanned=20/hitCount=0；region(0,2,6,5) 返回 null；空 region 与完全越界 region 抛 IllegalArgumentException，stats.parameterError 记录原因（region 为空: Rect(2, 2 - 2, 4) / region 完全超出图像范围: Rect(10, 10 - 20, 20) (6x5)）
+  [PASS] self.channel_tolerance_boundary: 目标(100,150,200)：diff(+10,+10,-10) 与 (-10,-10,+10) 在 threshold=10 命中（边界包含 <=），score=0.9607843；diff +11/-11 不命中；threshold=9 对 diff=10 返回 null；threshold=0 仅精确命中
+  [PASS] self.euclidean_algorithm: 目标(0,0,0)：dist=10 在 threshold=10.0 命中 score=0.9773588；dist=sqrt(101) 在 10.0 不命中、在 sqrt(101) 命中、在 10.049 不命中；精确匹配 score=1.0；dist=MAX(441.67295593006367) 在 MAX 命中 score=0.0，在 MAX-0.01 不命中
+  [PASS] self.similarity_percent_algorithm: 目标(0,0,0)：dist=10 相似度 97.7359%，在 97.7259 命中、在 97.7459 不命中，score=0.9773588；100% 仅精确匹配；0% 命中最大距离像素 score=0.0；dist=100 相似度 77.3588% 边界正确
+  [PASS] self.alpha_and_brightness: alpha 忽略：0x8012AB34/0x0012AB34/0xFF12AB34 与目标 0xFF12AB34（及 0x0012AB34/0x7F12AB34）threshold=0 均命中 (1,0) score=1.0；亮度目标(100,100,100)：+10/-10 在 threshold=10 命中，+11/-11 不命中，+11 在 threshold=11 命中，亮度变化后 threshold=0 不命中
+  [PASS] self.stride_padding_and_region_clip: stride=7 width=4：padding 列 x=4..6 填目标色时全图返回 null（scanned=12）；真实像素 (2,1) 命中 (2,1)；region(-2,-1,3,2) 裁剪为 (0,0,3,2) 仍返回绝对坐标 (2,1)（scanned=6）；region(1,1,100,100) 裁剪为 (1,1,4,3) 命中 (2,1)；region(3,0,100,3) 裁剪为 (3,0,4,3) 返回 null（padding 不读取）
+  [PASS] self.multi_results_order_limit: 5x4 图 4 个命中点：maxResults=0 返回行优先 [(0,0),(2,0),(4,1),(1,3)]（hitCount=4, scanned=20）；maxResults=2 返回前 2 个且 scanned=3（提前停止）；默认上限 1000 返回 4 个；无命中返回空列表（hitCount=0, scanned=20）；config 重载 maxResults=1 返回 (0,0)；maxResults=-1 抛 IllegalArgumentException 且 stats.parameterError 记录
+  [PASS] self.pixel_buffer_cache_reuse: 32x32 Bitmap：PixelBufferCache.acquire 一次全量拷贝（copyCount=1）；同 generation 重复 acquire+findColor 4 次均复用同一实例（reuseCount=4, copyCount 仍为 1），每次命中 (10,10)；invalidate 后 buffer 释放（releaseCount=1），已释放 buffer 找色抛 IllegalStateException
+  [PASS] self.validation_errors_observable: 8 组非法 threshold（每通道 -1/256、欧氏 -0.1/MAX+0.1、相似度 -1/100.1、NaN、Infinity）+ Int threshold=256 + matches 非法 config 均抛 IllegalArgumentException，消息含 threshold，stats.parameterError 与异常消息一致且 scanned=0/searchedRegion=null；已释放 PixelBuffer 抛 IllegalStateException 且 stats.parameterError 记录原因
+  [PASS] self.performance_500x500: 500x500（250,000 像素）无命中全扫描：每通道容差 5 次平均 29.29ms（最佳 29.20ms）；欧氏距离 3 次平均 18.34ms；相似度 3 次平均 0.91ms；均 < 100ms 目标，scannedPixels=250000
+  [self] 11/11 PASS
+[PASS] 图像自检（未启用无障碍）：11/11 PASS —— 精确命中/源图绝对坐标/首命中提前结束；找不到返回 null 与区域外不命中、空/越界 region 异常及 stats.parameterError；每通道容差 ±边界、欧氏距离、相似度百分比三种阈值语义；半透明/全透明 alpha 忽略与亮度 ±10/±11 边界；stride=7 padding 不扫描与 region 裁剪；多结果行优先与 maxResults 上限；PixelBufferCache 复用（copyCount=1/reuse=4）与释放；参数校验失败原因可观测；500x500 全扫描性能（每通道 29.29ms / 欧氏 18.34ms / 相似度 0.91ms，均 < 100ms）
+[screenshot] docs/evidence/T23-self-tests.png (603313 bytes)
+[screenshot] docs/evidence/T23-self-tests-status.png (776231 bytes)
+[settings] list item ScriptLite T23 Normal: (252, 955, 805, 1104)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=false
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='com.scriptlite.spike.t23/com.scriptlite.spike.t23.T23Service' accessibility_enabled='1'
+[settings] bound: Service[label=ScriptLite T23 Normal, feedbackType[FEEDBACK_GENERIC], capabilities=161, eventTypes=[TYPE_WINDOW_STATE_CHANGED, TYPE_WINDOW_CONTENT_CHANGED], notificationTimeout=100, requestA11yBtn=false]}
+[state 02-connected] selfTests(done=True,pass=True,n=11) flow(done=False,pass=False,n=0) pixelCache(gen=None,has=False,copy=0,reuse=0,release=0) screenshotCache(gen=0,has=False,recycled=0) service(connected=True,status=CONNECTED) logs=16
+[PASS] 开启 T23 Normal 服务：CONNECTED、T21 缓存为空，等待真实截图帧找色流程
+[screenshot] docs/evidence/T23-connected.png (603313 bytes)
+[state 03-frame-flow] selfTests(done=True,pass=True,n=11) flow(done=True,pass=True,n=12) pixelCache(gen=None,has=False,copy=1,reuse=5,release=1) screenshotCache(gen=1,has=False,recycled=1) service(connected=True,status=CONNECTED) logs=37
+  [PASS] flow.frame_cache_success: source=REFRESH gen=1 size=1264x2800 elapsed=57ms mainThread=true
+  [PASS] flow.target_block_visible: 色块屏幕坐标 (140,312)-(380,452) 240x140，位于 1264x2800 截图内
+  [PASS] flow.pixelbuffer_acquire_single_copy: gen=1 1264x2800 stride=1264 全量拷贝一次耗时=109ms（copyCount=1）
+  [PASS] flow.block_pixel_matches_target: 色块中心 (260,382) argb=0xFF7A1FA2 与目标色 0xFF7A1FA2 完全一致
+  [PASS] flow.find_color_first_hit_exact: region=Rect(60, 232 - 460, 532)（绝对坐标）命中色块左上角 (140,312) score=1.0；searchedRegion=Rect(60, 232 - 460, 532)，scannedPixels=32081（首命中提前结束），elapsed=0.143ms
+  [PASS] flow.region_outside_block_not_found: 目标色存在于截图下方色块，但 region=Rect(0, 0 - 1264, 292) 位于色块上方：返回 null，scannedPixels=369088（=区域面积），hitCount=0
+  [PASS] flow.find_all_colors_in_block: 色块矩形 Rect(140, 312 - 380, 452) 内 findAllColors(maxResults=0) 返回全部 33600 个像素（= 240x140），行优先首 (140,312)、末 (379,451)，全部在色块内且 score=1.0，抽样像素与目标色一致，elapsed=13.718ms
+  [PASS] flow.find_all_colors_limit: findAllColors(maxResults=10) 返回色块首行前 10 个像素 (140,312)…(149,312)，hitCount=10，scannedPixels=10（达到上限提前停止）
+  [PASS] flow.region_clipped_stride_correct: 越界 region Rect(130, 302 - 1764, 3300) 裁剪为 Rect(130, 302 - 1264, 2800) 后命中 (140,312)，scannedPixels=11351（按 stride=1264 行优先，未读取 padding/越界）
+  [PASS] flow.repeated_find_color_no_recopy: 同一缓存帧再次 acquire+findColor 5 次：每次返回同一 PixelBuffer 并命中 (140,312)，copyCount 不变（1），reuseCount +5（5），平均复用耗时 874.8ns，未重复全量拷贝
+  [PASS] flow.performance_real_frame_region: 真实 1264x2800 截图右下角 region=Rect(764, 2300 - 1264, 2800)（500x500=250,000 像素，不含色块）5 次扫描平均 0.85ms（最佳 0.84ms）< 100ms，scannedPixels=250000
+  [PASS] flow.cleanup_releases_buffer_and_frame: 收尾 invalidate：旧帧 Bitmap 已回收（recycledCount 0→1），T21 缓存清空；PixelBuffer 释放（releaseCount=1），访问抛 IllegalStateException；pixelCache copy=1（每帧仅 1 次）/ reuse=5 / release=1，无泄漏
+  [flow] 12/12 PASS
+[PASS] 真实缓存帧流程：12/12 PASS —— 1264x2800 帧 gen=1；PixelBufferCache 首次 acquire 全量拷贝 1 次（109ms，copyCount=1），同 generation 再次 acquire+findColor 5 次均复用同一实例（copyCount 不变，reuseCount=5，平均复用 874.8ns）；色块 (140,312)-(380,452) 240x140；region=(60,232,460,532) 首命中色块左上角 (140,312) score=1，scannedPixels=32081（首命中提前结束，elapsed=0.143ms）；色块上方 region 不命中返回 null；色块内 findAllColors(maxResults=0) 返回全部 33600 像素（13.718ms）；maxResults=10 返回首行前 10 个（scanned=10）；越界 region 裁剪后命中且 scanned 正确；真实帧 500x500 无命中全扫描 5 次平均 0.85ms（最佳 0.84ms）< 100ms；收尾 invalidate 后旧帧 Bitmap 回收（recycledCount 0→1）、PixelBuffer 释放（releaseCount=1）访问抛 IllegalStateException、pixelCache copy=1/reuse=5/release=1 无泄漏
+[screenshot] docs/evidence/T23-frame-flow-status.png (764676 bytes)
+[settings] list item ScriptLite T23 Normal: (252, 1023, 805, 1172)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=true
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[settings] bound: }
+[state 04-disconnected] selfTests(done=True,pass=True,n=11) flow(done=True,pass=True,n=12) pixelCache(gen=None,has=False,copy=1,reuse=5,release=1) screenshotCache(gen=1,has=False,recycled=1) service(connected=False,status=DISCONNECTED) logs=64
+[PASS] 清理：关闭 ScriptLite T23 Normal 测试服务，设备无残留 T23 无障碍服务，缓存为空
+[screenshot] docs/evidence/T23-disconnected.png (605593 bytes)
+RESULT: ALL PASS

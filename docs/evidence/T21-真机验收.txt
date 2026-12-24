@@ -1,0 +1,72 @@
+== T21 截图缓存与频率限制真机验收 ==
+device: HONOR PPG-AN00 API 37
+t21 demo apk bytes: 2872720
+initial enabled_accessibility_services: 'com.scriptlite.spike.t21/com.scriptlite.spike.t21.T21Service'
+[settings] list item ScriptLite T21 Normal: (252, 2282, 805, 2431)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=true
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[settings] bound: }
+[state 01-disconnected] status=DISCONNECTED connected=False cache(frames=0,has=False,fresh=False,gen=0,hit=0,miss=0,expired=0,inv=0,ok=0,fail=0,coal=0,stale=0,evict=0,recycled=0,inFlight=False) lastOutcome=none serviceCalls=0 logs=0
+[PASS] 初始未连接：DISCONNECTED、缓存空、无命中/失效/刷新计数、serviceCalls=0
+[settings] list item ScriptLite T21 Normal: (252, 2287, 805, 2436)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=false
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='com.scriptlite.spike.t21/com.scriptlite.spike.t21.T21Service' accessibility_enabled='1'
+[settings] bound: Service[label=ScriptLite T21 Normal, feedbackType[FEEDBACK_GENERIC], capabilities=161, eventTypes=[TYPE_WINDOW_STATE_CHANGED, TYPE_WINDOW_CONTENT_CHANGED], notificationTimeout=100, requestA11yBtn=false]}
+[state 02-connected] status=CONNECTED connected=True cache(frames=0,has=False,fresh=False,gen=0,hit=0,miss=0,expired=0,inv=0,ok=0,fail=0,coal=0,stale=0,evict=0,recycled=0,inFlight=False) lastOutcome=none serviceCalls=0 logs=4
+[PASS] 开启服务：CONNECTED、正式配置校验通过、缓存空、尚未触发系统截图
+[screenshot] docs/evidence/T21-connected.png (270424 bytes)
+[screenshot] docs/evidence/T21-connected-status.png (351358 bytes)
+[state 03-cache-hit-flow] status=CONNECTED connected=True cache(frames=1,has=True,fresh=False,gen=1,hit=1,miss=1,expired=0,inv=1,ok=1,fail=0,coal=0,stale=0,evict=0,recycled=0,inFlight=False) lastOutcome=flow_hit:OK/HIT serviceCalls=1 logs=15
+[PASS] 缓存命中不触发系统截图：flow_refresh=REFRESH(gen=1)，flow_hit=HIT(gen=1, age=3ms, elapsed=4ms)，serviceCalls 仅 +1，T20 successCount 仅 +1
+[screenshot] docs/evidence/T21-cache-hit-status.png (440729 bytes)
+[state 04-ttl-expired] status=CONNECTED connected=True cache(frames=1,has=True,fresh=False,gen=3,hit=1,miss=3,expired=1,inv=2,ok=3,fail=0,coal=0,stale=0,evict=1,recycled=2,inFlight=False) lastOutcome=ttl_2:OK/REFRESH serviceCalls=3 logs=31
+[PASS] TTL 过期后重新截图：ttl_1=REFRESH(gen=2) → 等待 400+120ms → ttl_2=REFRESH(gen=3)，expiredCount+1，旧帧回收（recycledCount+2, evictedCount+1），serviceCalls+2
+[screenshot] docs/evidence/T21-ttl-refresh-status.png (525189 bytes)
+[state 05-invalidated] status=CONNECTED connected=True cache(frames=0,has=False,fresh=False,gen=3,hit=1,miss=3,expired=1,inv=3,ok=3,fail=0,coal=0,stale=0,evict=1,recycled=3,inFlight=False) lastOutcome=ttl_2:OK/REFRESH serviceCalls=3 logs=36
+[PASS] 显式失效：invalidate('manual') 立即清空并回收帧（hasFrame=false, frameCount=0, recycledCount+1, invalidateCount+1），不调用系统
+[screenshot] docs/evidence/T21-invalidated-status.png (508673 bytes)
+[state 06-get-after-invalidate] status=CONNECTED connected=True cache(frames=1,has=True,fresh=False,gen=4,hit=1,miss=4,expired=1,inv=3,ok=4,fail=0,coal=0,stale=0,evict=1,recycled=3,inFlight=False) lastOutcome=get:OK/REFRESH serviceCalls=4 logs=44
+[PASS] 失效后下一次获取：miss 并重新截图（get=REFRESH, gen=4），serviceCalls+1，缓存重新填充
+[state 07-burst-coalesced] status=CONNECTED connected=True cache(frames=1,has=True,fresh=False,gen=5,hit=1,miss=7,expired=1,inv=4,ok=5,fail=0,coal=2,stale=0,evict=1,recycled=4,inFlight=False) lastOutcome=burst_3:OK/COALESCED serviceCalls=5 logs=56
+[PASS] 并发请求合并：3 个同时 forceRefresh 仅 1 次系统截图（serviceCalls+1），burst_1=REFRESH、burst_2/3=COALESCED，同 generation=5、同 capturedAt，coalescedCount+2
+[screenshot] docs/evidence/T21-burst-status.png (669169 bytes)
+[state 08-throttle-queue] status=CONNECTED connected=True cache(frames=1,has=True,fresh=False,gen=7,hit=1,miss=9,expired=1,inv=5,ok=7,fail=0,coal=2,stale=0,evict=2,recycled=6,inFlight=False) lastOutcome=seq_2:OK/REFRESH serviceCalls=7 logs=72
+[PASS] 频率限制下排队：连续两次 forceRefresh 均成功（seq_1=44ms / seq_2=360ms），第二次经 T20 350ms 节流队列等待，serviceCalls+2，无平台限频 errorCode=3，缓存层未另设限频
+[screenshot] docs/evidence/T21-throttle-status.png (673178 bytes)
+[state 09-capacity-2] status=CONNECTED connected=True cache(frames=2,has=True,fresh=False,gen=10,hit=1,miss=12,expired=1,inv=6,ok=10,fail=0,coal=2,stale=0,evict=3,recycled=8,inFlight=False) lastOutcome=cap_3:OK/REFRESH serviceCalls=10 logs=94
+[PASS] 容量策略：capacity=2 下连续 3 次强制刷新（369ms / 346ms 经节流），仅保留最近 2 帧（frameCount=2），最旧帧淘汰回收（evictedCount+1, recycledCount+2）
+[screenshot] docs/evidence/T21-capacity-status.png (673903 bytes)
+[state 10-capacity-1] status=CONNECTED connected=True cache(frames=1,has=True,fresh=False,gen=10,hit=1,miss=12,expired=1,inv=6,ok=10,fail=0,coal=2,stale=0,evict=4,recycled=9,inFlight=False) lastOutcome=cap_3:OK/REFRESH serviceCalls=10 logs=99
+[PASS] 缩容淘汰：capacity 2→1 立即淘汰最旧帧并回收（frameCount=1, evictedCount+1, recycledCount+1），不调用系统
+[state 11-stale-fallback] status=CONNECTED connected=True cache(frames=1,has=True,fresh=False,gen=12,hit=1,miss=15,expired=1,inv=7,ok=12,fail=1,coal=2,stale=1,evict=5,recycled=11,inFlight=False) lastOutcome=fb_recover:OK/REFRESH serviceCalls=13 logs=121
+[PASS] 失败回退：fb_base 缓存 gen=11 后 onFailure(6)，fb_fail 返回旧帧（STALE_FALLBACK, stale=true, gen=11, refreshError=SCREENSHOT_FAILED/6），staleFallbackCount+1、refreshFailureCount+1；关闭失败后 fb_recover 重新截图成功并替换旧帧
+[screenshot] docs/evidence/T21-stale-fallback-status.png (638525 bytes)
+[state 12-circuit-rejected] status=CONNECTED connected=True cache(frames=0,has=False,fresh=False,gen=12,hit=1,miss=19,expired=1,inv=8,ok=12,fail=5,coal=2,stale=1,evict=5,recycled=12,inFlight=False) lastOutcome=circuit_4:SCREENSHOT_FAILED serviceCalls=16 logs=152
+[PASS] 频率限制下拒绝（熔断冷却）：无旧帧时 3 次 onFailure(6) 连续失败（serviceCalls+3）→ 第 4 次在冷却期被 T20 直接拒绝为 SCREENSHOT_FAILED（不调用系统，platformErrorCode=None，耗时 1ms），缓存无旧帧不回退（Failure），refreshFailureCount+4、staleFallbackCount 不变
+[screenshot] docs/evidence/T21-circuit-status.png (765934 bytes)
+[state 13-recovered] status=CONNECTED connected=True cache(frames=1,has=True,fresh=False,gen=13,hit=1,miss=20,expired=1,inv=8,ok=13,fail=5,coal=2,stale=1,evict=5,recycled=12,inFlight=False) lastOutcome=get:OK/REFRESH serviceCalls=17 logs=162
+[PASS] 冷却到期后恢复：fail_off + 等待 4.4s 后 cache_get 经 T20 成功刷新（REFRESH, gen=13），连续失败/熔断清零，serviceCalls+1，缓存重新填充
+[screenshot] docs/evidence/T21-recovered-status.png (703844 bytes)
+[state 14-before-disconnect] status=CONNECTED connected=True cache(frames=1,has=True,fresh=False,gen=14,hit=1,miss=21,expired=2,inv=8,ok=14,fail=5,coal=2,stale=1,evict=6,recycled=13,inFlight=False) lastOutcome=get:OK/REFRESH serviceCalls=18 logs=171
+[PASS] 断连前准备：缓存持有一帧（REFRESH, gen=14），准备关闭服务验证失效
+[settings] list item ScriptLite T21 Normal: (252, 2288, 805, 2437)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=true
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[settings] bound: }
+[state 15-disconnected-cache-cleared] status=DISCONNECTED connected=False cache(frames=0,has=False,fresh=False,gen=14,hit=1,miss=21,expired=2,inv=9,ok=14,fail=5,coal=2,stale=1,evict=6,recycled=14,inFlight=False) lastOutcome=get:OK/REFRESH serviceCalls=18 logs=198
+[PASS] 断连后缓存失效：关闭服务后缓存立即清空并回收（hasFrame=false, frameCount=0, invalidateCount 8→9, recycledCount 13→14, reason=service_disconnected:UNBOUND），未触发系统截图
+[state 16-disconnected-get] status=DISCONNECTED connected=False cache(frames=0,has=False,fresh=False,gen=14,hit=1,miss=22,expired=2,inv=9,ok=14,fail=6,coal=2,stale=1,evict=6,recycled=14,inFlight=False) lastOutcome=get:NOT_CONNECTED serviceCalls=18 logs=200
+[PASS] 断连后获取：缓存为空且不回退旧帧，复用 T20 以 NOT_CONNECTED 失败（staleFallbackCount 不变，serviceCalls 不变，lastDisconnect=UNBOUND）
+[screenshot] docs/evidence/T21-disconnected.png (274675 bytes)
+[screenshot] docs/evidence/T21-disconnected-status.png (732365 bytes)
+[PASS] 清理：关闭 ScriptLite T21 Normal 测试服务，不残留 T21 无障碍服务
+RESULT: ALL PASS
+
+== 验收后设备状态 ==
+enabled_accessibility_services=
+accessibility_enabled=0
+bound_services=23:     Bound services:{}
+enabled_services=24:     Enabled services:{}

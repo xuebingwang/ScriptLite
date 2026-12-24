@@ -1,0 +1,34 @@
+== Spike A：T11 状态检测与开启引导 + T14 断连/重连恢复 真机验收 ==
+device: HONOR PPG-AN00 API 37
+initial enabled_accessibility_services: ''
+[state 01-disconnected] status=DISCONNECTED connected=False connCount=0 guide=DISABLED(enabledInSettings=False) recovery(dis=0,re=0,recovered=False,prompt=False) events=0
+[PASS] T11 未连接状态检测：DISCONNECTED / connected=false；引导态=DISABLED，按钮“去开启无障碍设置”，系统设置可解析=True；初始无断连提示
+[screenshot] docs/evidence/T11-T14-disconnected.png (316954 bytes)
+[state 02-disconnected-screenshot] status=DISCONNECTED connected=False connCount=0 guide=DISABLED(enabledInSettings=False) recovery(dis=0,re=0,recovered=False,prompt=False) events=0
+[PASS] T14 未连接错误处理：截图失败 NOT_CONNECTED（主线程回调），lastError 同步记录，未崩溃
+[focus] mCurrentFocus=Window{d256491 u0 com.android.settings/com.android.settings.CleanSubSettings}
+[state 03-guide-settings-opened] status=DISCONNECTED connected=False connCount=0 guide=DISABLED(enabledInSettings=False) recovery(dis=0,re=0,recovered=False,prompt=False) events=0
+[screenshot] docs/evidence/T11-T14-guide-settings.png (412631 bytes)
+[PASS] T11 开启引导跳转：openAccessibilitySettings=true，当前前台为系统设置页（mCurrentFocus=Window{d256491 u0 com.android.settings/com.android.settings.CleanSubSettings）
+[settings] enabled_accessibility_services='com.scriptlite.spike.t11/com.scriptlite.a11y.ScriptAccessibilityService' accessibility_enabled='1'
+[state 04-connected] status=CONNECTED connected=True connCount=1 guide=CONNECTED(enabledInSettings=True) recovery(dis=0,re=0,recovered=False,prompt=False) events=1
+[PASS] T11 开启后状态：CONNECTED / connectionCount=1，引导态=CONNECTED，状态广播收到 CONNECTED 事件
+[screenshot] docs/evidence/T11-T14-connected.png (404635 bytes)
+[state 05-connected-screenshot] status=CONNECTED connected=True connCount=1 guide=CONNECTED(enabledInSettings=True) recovery(dis=0,re=0,recovered=False,prompt=False) events=1
+[PASS] T14 已连接截图正常：1264x2800，主线程回调，耗时 73ms
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[state 06-disconnected-after-disable] status=DISCONNECTED connected=False connCount=5 guide=DISABLED(enabledInSettings=False) recovery(dis=5,re=4,recovered=False,prompt=True) events=10
+[PASS] T14 断连检测：关闭服务后 DISCONNECTED，lastDisconnect=UNBOUND，断连提示已展示（disconnectCount 0→5，prompt=“服务被系统解绑或已关闭（UNBOUND），请前往系统无障碍设置重新开启 ScriptLite。”），状态广播收到 DISCONNECTED
+[screenshot] docs/evidence/T11-T14-disconnected-prompt.png (534222 bytes)
+[state 07-disconnected-screenshot] status=DISCONNECTED connected=False connCount=5 guide=DISABLED(enabledInSettings=False) recovery(dis=5,re=4,recovered=False,prompt=True) events=10
+[PASS] T14 断连后截图：返回 NOT_CONNECTED（主线程回调），lastError 记录且保留 lastDisconnect，未崩溃
+[settings] enabled_accessibility_services='com.scriptlite.spike.t11/com.scriptlite.a11y.ScriptAccessibilityService' accessibility_enabled='1'
+[state 08-reconnected] status=CONNECTED connected=True connCount=6 guide=CONNECTED(enabledInSettings=True) recovery(dis=5,re=5,recovered=True,prompt=False) events=11
+[PASS] T14 重连恢复：重新开启后 CONNECTED，connectionCount 1→6，recovered=true（reconnectCount 4→5），断连提示清除，状态广播包含 DISCONNECTED→CONNECTED
+[state 09-reconnected-screenshot] status=CONNECTED connected=True connCount=6 guide=CONNECTED(enabledInSettings=True) recovery(dis=5,re=5,recovered=True,prompt=False) events=11
+[PASS] T14 恢复后功能验证：截图成功 1264x2800，主线程回调，耗时 51ms；lastError 清空
+[screenshot] docs/evidence/T11-T14-reconnected.png (503138 bytes)
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[state 10-cleanup] status=DISCONNECTED connected=False connCount=10 guide=DISABLED(enabledInSettings=False) recovery(dis=10,re=9,recovered=False,prompt=True) events=20
+[PASS] 清理：关闭 T11 Demo 服务，enabled_accessibility_services 为空、accessibility_enabled=0，设备恢复初始状态
+RESULT: ALL PASS

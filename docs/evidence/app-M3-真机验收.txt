@@ -1,0 +1,48 @@
+== :app M3 真机验收（脚本执行 + 模板匹配 + 无障碍能力调用链）==
+device: PPG-AN00 API 37
+wm size: Physical size: 1264x2800
+apk: app/build/outputs/apk/debug/app-debug.apk bytes=9465115 sha256=d65f3de1f15688d5c6f880d3a215e26f0268df1d2ddf5e7a60d1eeca0de26b2a
+[PASS] Manifest/版本核对通过：versionName=0.2.0-alpha、仅 SYSTEM_ALERT_WINDOW、无 INTERNET、详情页 exported=false
+[settings] 检测到服务已开启，先关闭以进入未连接阶段
+[settings] list item ScriptLite: (252, 1286, 805, 1362)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=true
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[settings] bound: }
+[install] adb install -r app/build/outputs/apk/debug/app-debug.apk
+Performing Streamed Install
+Success
+[screenshot] docs/evidence/app-M3-privacy.png (449749 bytes)
+[PASS] 首次启动隐私门禁：显示隐私说明与权限清单，未同意前不进入主界面
+[screenshot] docs/evidence/app-M3-home.png (380175 bytes)
+[PASS] 同意隐私说明后进入主界面：底部四页导航保留
+[screenshot] docs/evidence/app-M3-off-detail.png (309189 bytes)
+[screenshot] docs/evidence/app-M3-off-result.png (402534 bytes)
+[PASS] 未开启服务：isConnected=false，findImage/findColor/findNodes 均抛 NOT_CONNECTED，click 返回 ok=false
+[settings] list item ScriptLite: (252, 1224, 805, 1300)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=false
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='com.scriptlite.app/com.scriptlite.a11y.ScriptAccessibilityService' accessibility_enabled='1'
+[settings] bound: Service[label=ScriptLite, feedbackType[FEEDBACK_GENERIC], capabilities=161, eventTypes=[TYPE_WINDOW_STATE_CHANGED, TYPE_WINDOW_CONTENT_CHANGED], notificationTimeout=100, requestA11yBtn=false]}
+[screenshot] docs/evidence/app-M3-settings.png (146877 bytes)
+[PASS] 经系统无障碍设置页开启 ScriptLite
+[template] back.png crop=(60, 1425, 1204, 1600) size=1144x175
+[region] (30, 1395, 1234, 1630) click=(632,893) swipe=(326,893)->(826,893)
+[screenshot] docs/evidence/app-M3-on-result.png (369103 bytes)
+[PASS] findImage 返回标准 JS 对象：x=60 y=1425 score=0.9999 1144x175、稳定字段与扩展字段齐全、默认 NCC@0.90
+[PASS] findImageJson 兼容别名返回 JSON 字符串且与对象一致；未命中返回 null；未知模板抛 TEMPLATE_NOT_FOUND
+[PASS] findColor(#F5F7FB, tol=2) 命中 (0,400) score=1.0000，stats 可观测
+[PASS] findNodes 读取到节点并按选择器过滤：nodes=true 1 13
+[PASS] 手势真实执行成功：click={"ok":true,"type":"CLICK","elapsedMs":3} / swipe={"ok":true,"type":"SWIPE","elapsedMs":201}
+[PASS] 已连接完整调用链：脚本执行 + 截图帧 + 模板匹配（findImage/findImageJson）+ 找色 + 节点读取 + 手势全部通过
+[settings] list item ScriptLite: (252, 1238, 805, 1314)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=true
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[settings] bound: }
+[screenshot] docs/evidence/app-M3-after-cleanup-settings.png (146057 bytes)
+[screenshot] docs/evidence/app-M3-home-final.png (411576 bytes)
+[PASS] 关闭服务并清理注入文件后：脚本页/模板页恢复空态，设备状态恢复初始
+[PASS] 已安装 APK 版本号为 0.2.0-alpha
+[crash] logcat -b crash 无本应用 FATAL 记录
+RESULT: ALL PASS

@@ -1,0 +1,82 @@
+产品 app（:app）T25 接入 / Manifest / 权限核对证据
+生成时间: 2026-12-23 09:39:43 +0800
+构建命令: JAVA_HOME=/home/laoban/Downloads/jdk21 ./gradlew :app:assembleDebug（或全量 assembleDebug）
+构建结果: BUILD SUCCESSFUL in 23s
+aapt2: Android Asset Packaging Tool (aapt) 2.19-10229193
+
+==================== :app APK ====================
+APK 路径: app/build/outputs/apk/debug/app-debug.apk
+APK 字节数: 8543603
+APK mtime: 2026-12-23 09:21:14.819464726 +0800
+APK sha256: 44af428062f61e57d94f51154181da4c75e1462a694fd06f77874f8d8daf4d06
+
+---- aapt2 dump badging ----
+package: name='com.scriptlite.app' versionCode='1' versionName='0.1.0-spike' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'
+sdkVersion:'30'
+targetSdkVersion:'34'
+uses-permission: name='android.permission.SYSTEM_ALERT_WINDOW'
+launchable-activity: name='com.scriptlite.app.MainActivity'  label='' icon=''
+uses-permission 计数: 1
+（无 INTERNET 权限）
+
+---- APK AndroidManifest.xml: activity / service / permission 摘要 ----
+13:      E: uses-permission (line=15)
+14:        A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.permission.SYSTEM_ALERT_WINDOW" (Raw: "android.permission.SYSTEM_ALERT_WINDOW")
+22:          E: activity (line=24)
+23:            A: http://schemas.android.com/apk/res/android:name(0x01010003)="com.scriptlite.app.MainActivity" (Raw: "com.scriptlite.app.MainActivity")
+24:            A: http://schemas.android.com/apk/res/android:exported(0x01010010)=true
+30:          E: activity (line=35)
+31:            A: http://schemas.android.com/apk/res/android:name(0x01010003)="com.scriptlite.app.PrivacyActivity" (Raw: "com.scriptlite.app.PrivacyActivity")
+32:            A: http://schemas.android.com/apk/res/android:exported(0x01010010)=false
+33:          E: activity (line=40)
+34:            A: http://schemas.android.com/apk/res/android:name(0x01010003)="com.scriptlite.app.ProductCheckActivity" (Raw: "com.scriptlite.app.ProductCheckActivity")
+35:            A: http://schemas.android.com/apk/res/android:exported(0x01010010)=false
+36:          E: service (line=45)
+37:            A: http://schemas.android.com/apk/res/android:name(0x01010003)="com.scriptlite.a11y.ScriptAccessibilityService" (Raw: "com.scriptlite.a11y.ScriptAccessibilityService")
+38:            A: http://schemas.android.com/apk/res/android:permission(0x01010006)="android.permission.BIND_ACCESSIBILITY_SERVICE" (Raw: "android.permission.BIND_ACCESSIBILITY_SERVICE")
+39:            A: http://schemas.android.com/apk/res/android:exported(0x01010010)=false
+42:                    A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.accessibilityservice.AccessibilityService" (Raw: "android.accessibilityservice.AccessibilityService")
+43:              E: meta-data (line=53)
+44:                A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.accessibilityservice" (Raw: "android.accessibilityservice")
+45:                A: http://schemas.android.com/apk/res/android:resource(0x01010025)=@0x7f040000
+
+---- APK 编译后的 accessibility_service_config.xml（正式配置）----
+  E: accessibility-service (line=18)
+    A: http://schemas.android.com/apk/res/android:description(0x01010020)=@0x7f020000
+    A: http://schemas.android.com/apk/res/android:accessibilityEventTypes(0x01010380)=0x00000820
+    A: http://schemas.android.com/apk/res/android:accessibilityFeedbackType(0x01010382)=0x00000010
+    A: http://schemas.android.com/apk/res/android:notificationTimeout(0x01010383)=100
+    A: http://schemas.android.com/apk/res/android:canRetrieveWindowContent(0x01010385)=true
+    A: http://schemas.android.com/apk/res/android:canPerformGestures(0x0101050d)=true
+    A: http://schemas.android.com/apk/res/android:canTakeScreenshot(0x0101060f)=true
+
+---- merged manifest: INTERNET 检查 ----
+merged manifest: app/build/intermediates/merged_manifests/debug/processDebugManifest/AndroidManifest.xml
+（无 INTERNET 权限）
+---- merged manifest: uses-permission / activity / service 摘要 ----
+12:        T02 权限清单：仅声明悬浮窗权限；无障碍服务通过 BIND_ACCESSIBILITY_SERVICE 由系统绑定，
+13:        不需要 uses-permission；明确不声明 INTERNET（应用无联网能力）。
+15:    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+24:        <activity
+25:            android:name="com.scriptlite.app.MainActivity"
+26:            android:exported="true" >
+35:        <activity
+36:            android:name="com.scriptlite.app.PrivacyActivity"
+37:            android:exported="false" />
+40:        <activity
+41:            android:name="com.scriptlite.app.ProductCheckActivity"
+42:            android:exported="false" />
+45:        <service
+46:            android:name="com.scriptlite.a11y.ScriptAccessibilityService"
+47:            android:exported="false"
+48:            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" >
+50:                <action android:name="android.accessibilityservice.AccessibilityService" />
+54:                android:name="android.accessibilityservice"
+55:                android:resource="@xml/accessibility_service_config" />
+
+==================== 结论 ====================
+- 产品 app APK 仍仅声明 SYSTEM_ALERT_WINDOW（1 条 uses-permission），无 INTERNET；
+- 新增 ProductCheckActivity 为 exported=false（仅应用内部启动），未新增任何权限；
+- 无障碍服务 ScriptAccessibilityService exported=false、受 BIND_ACCESSIBILITY_SERVICE 保护、meta-data 指向 @xml/accessibility_service_config；
+- 正式 accessibility_service_config.xml: eventTypes=0x820（typeWindowStateChanged|typeWindowContentChanged）、feedbackGeneric=0x10、notificationTimeout=100、canRetrieveWindowContent/canPerformGestures/canTakeScreenshot=true；
+- 未引入新依赖、未引入 OpenCV。

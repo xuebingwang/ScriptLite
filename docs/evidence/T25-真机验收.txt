@@ -1,0 +1,50 @@
+== T25 findImage() 模板匹配产品接入真机验收 ==
+device: HONOR PPG-AN00 API 37
+t25 demo apk bytes: 3222727
+initial enabled_accessibility_services: ''
+[state 01-self-tests] selfTests(done=True,pass=True,n=9) flow(done=False,pass=False,n=0) pixelCache(gen=None,has=False,copy=0,reuse=0,release=0) screenshotCache(gen=0,has=False,recycled=0) service(connected=False,status=DISCONNECTED) logs=10
+  [PASS] self.default_hit_and_absolute_coords: 96x72 源图嵌入 20x16 模板于 (34,22)：默认 NCC+0.90 命中 (34,22) score=1.0000 width=20 height=16；stats searchedRegion=Rect(0, 0 - 96, 72) searchedPixels=6912 hitCount=1 elapsed=18.933ms；region(20,10,80,60) 返回源图绝对坐标 (34,22)；prepare 后释放模板 PixelBuffer 仍可匹配；Bitmap 便捷重载命中 (34,22)
+  [PASS] self.not_found_and_template_larger: 目标在 (34,22)：region(0,0,30,72) 返回 null（hitCount=0, searchedRegion=Rect(0, 0 - 30, 72), searchedPixels=2160）；region(0,0,10,10) 小于模板 20x16 返回 null（searchedPixels=100）；纯色 16x16 平坦模板 NCC 返回 null（searchedPixels=6912）
+  [PASS] self.threshold_config_and_sad: 亮度整体 +20 源图：默认 NCC+0.90 仍命中 (34,22) score=1.0000（对亮度平移不变）；可配置 SAD：threshold=0.95 返回 null，threshold=0.90 命中 (34,22) score=0.9216（期望 0.9216 = 1-20/255）；完全匹配源图 NCC threshold=0.999 命中 score=1.0000
+  [PASS] self.multi_templates: 140x96 源图嵌入模板 A(18x14)@(18,16) 与 B(16x12)@(92,58)：A 命中 (18,16) score=1.0000，B 命中 (92,58) score=1.0000；交换顺序结果一致；A 在 B 区域返回 null、B 在 A 区域返回 null；不存在模板 C 整图返回 null（searchedPixels=13440）
+  [PASS] self.region_clip_and_errors: 目标 (34,22) 模板 20x16：region(-10,-8,200,200) 裁剪为 (0,0,96,72) 命中 (34,22)（searchedPixels=6912）；region(20,10,500,500) 裁剪为 Rect(20, 10 - 96, 72) 命中 (34,22)；恰好模板大小 region=Rect(34, 22 - 54, 38) 命中；宽 19<20 返回 null（searchedPixels=304）；奇数坐标目标 (35,23) 在未对齐 region(0,0,96,72) 下仍命中 (35,23)；空 region 抛 IllegalArgumentException（region 为空: Rect(30, 30 - 30, 40)）；完全越界抛 IllegalArgumentException（region 完全超出图像范围: Rect(200, 200 - 300, 300) (96x72)）；失败时 stats.parameterError 与异常消息一致、searchedRegion=null、searchedPixels=0
+  [PASS] self.stride_padding_and_coords_with_color: stride=112 width=96：padding 列 x=96..111 填满模板图案时全图返回 null（不读 padding，searchedPixels=6912）；可见区嵌入模板后命中 (34,22) score=1.0000；同一源图 findColor(#7A1FA2, region=Rect(20, 10 - 80, 60)) 命中 (34,22)，与 findImage 返回的模板左上角绝对坐标完全一致（region 偏移后两者仍返回源图绝对坐标 (34,22)）
+  [PASS] self.pixel_buffer_cache_reuse: 96x72 Bitmap：PixelBufferCache.acquire 一次全量拷贝（copyCount=1）；同 generation 重复 acquire+findImage 4 次均复用同一实例（reuseCount=4, copyCount 仍为 1），每次命中 (34,22)；invalidate 后 buffer 释放（releaseCount=1），已释放 buffer 调用 findImage 抛 IllegalStateException（PixelBuffer 已释放）且 stats.parameterError 记录、searchedRegion=null、searchedPixels=0
+  [PASS] self.validation_errors_observable: 模板未 prepare 抛 IllegalArgumentException（模板未 prepare：请先调用 ImageMatcher.prepare(template) 或 TemplateMatcher.prepare(template)）；5 组非法 threshold（-0.01 / 1.01 / NaN / +Infinity / -Infinity）抛 IllegalArgumentException 且消息含 threshold、stats.parameterError 与异常一致、searchedRegion=null、searchedPixels=0、hitCount=0；已释放源 PixelBuffer 抛 IllegalStateException（PixelBuffer 已释放）且 stats 记录；已释放模板 PixelBuffer 的 prepare 抛 IllegalStateException（PixelBuffer 已释放）；recycled Bitmap 便捷重载失败也写入 stats.parameterError（Can't call getPixels() on a recycled bitmap）
+  [PASS] self.performance_500x500: 500x500 默认 NCC+0.90（100x100 模板）：无命中全扫描 5 次平均 14.02ms（最佳 13.43ms，searchedPixels=250000，hitCount=0，coarseCandidates=432，pruned=2152，refined=725）；命中场景 3 次平均 16.36ms（最佳 16.25ms，命中 (173,241)）；均 < 100ms 目标
+  [self] 9/9 PASS
+[PASS] 图像自检（未启用无障碍）：9/9 PASS —— 默认 NCC+0.90 命中 (34,22) score=1.0000 与源图绝对坐标；未命中/模板大于 region/平坦模板返回 null；亮度 +20 下 NCC 仍命中 score=1.0000、SAD 阈值 0.95 不命中 / 0.90 命中 score=0.9216（期望 0.9216）；多模板 A(18,16)/B(92,58) 命中与交叉未命中/模板 C 未命中；region 裁剪/空/越界异常；stride=112 padding 不读取且与 findColor 坐标一致；PixelBufferCache copyCount=1/reuse=4；失败路径与 parameterError 可观测；500x500 NCC 无命中平均 14.02ms（最佳 13.43ms）、命中平均 16.36ms（最佳 16.25ms），均 < 100ms
+[screenshot] docs/evidence/T25-self-tests.png (695341 bytes)
+[screenshot] docs/evidence/T25-self-tests-status.png (801151 bytes)
+[settings] list item ScriptLite T25 Normal: (252, 774, 805, 923)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=false
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='com.scriptlite.spike.t25/com.scriptlite.spike.t25.T25Service' accessibility_enabled='1'
+[settings] bound: Service[label=ScriptLite T25 Normal, feedbackType[FEEDBACK_GENERIC], capabilities=161, eventTypes=[TYPE_WINDOW_STATE_CHANGED, TYPE_WINDOW_CONTENT_CHANGED], notificationTimeout=100, requestA11yBtn=false]}
+[state 02-connected] selfTests(done=True,pass=True,n=9) flow(done=False,pass=False,n=0) pixelCache(gen=None,has=False,copy=0,reuse=0,release=0) screenshotCache(gen=0,has=False,recycled=0) service(connected=True,status=CONNECTED) logs=14
+[PASS] 开启 T25 Normal 服务：CONNECTED、T21 缓存为空，等待真实截图帧找图流程
+[screenshot] docs/evidence/T25-connected.png (695341 bytes)
+[state 03-frame-flow] selfTests(done=True,pass=True,n=9) flow(done=True,pass=True,n=11) pixelCache(gen=None,has=False,copy=1,reuse=5,release=1) screenshotCache(gen=1,has=False,recycled=1) service(connected=True,status=CONNECTED) logs=34
+  [PASS] flow.frame_cache_success: source=REFRESH gen=1 size=1264x2800 elapsed=58ms mainThread=true
+  [PASS] flow.targets_visible: 目标 A 屏幕坐标 (84,527)-(204,617) 120x90；目标 B (364,536)-(460,608) 96x72；均位于 1264x2800 截图内且不重叠
+  [PASS] flow.pixelbuffer_acquire_single_copy: gen=1 1264x2800 stride=1264 全量拷贝一次耗时=104ms（copyCount=1）
+  [PASS] flow.find_image_a_default_ncc090: 默认 NCC+0.90 在 region=Rect(60, 503 - 228, 641) 命中目标 A 左上角 (84,527) score=0.9999 width=120 height=90；searchedRegion=Rect(60, 503 - 228, 641) searchedPixels=23184 hitCount=1 elapsed=1.711ms
+  [PASS] flow.find_image_b_default_ncc090: 默认 NCC+0.90 在 region=Rect(340, 512 - 484, 632) 命中目标 B 左上角 (364,536) score=0.9999 width=96 height=72；searchedRegion=Rect(340, 512 - 484, 632) searchedPixels=17280 hitCount=1 elapsed=1.123ms
+  [PASS] flow.multi_template_cross_not_found: 多模板交叉：模板 B 在 regionA=Rect(60, 503 - 228, 641) 返回 null（hitCount=0, searchedPixels=23184）；模板 A 在 regionB=Rect(340, 512 - 484, 632) 返回 null（searchedPixels=17280）；不存在模板 C 40x30 在 regionA 返回 null（searchedPixels=23184）
+  [PASS] flow.region_clipped_and_stride_correct: 越界 region 裁剪：输入 Rect(-20, 507 - 244, 657) 裁剪为 Rect(0, 507 - 244, 657) 命中 (84,527)（searchedPixels=36600）；输入 Rect(64, 507 - 1764, 677) 裁剪为 Rect(64, 507 - 1264, 677) 命中 (84,527)（searchedPixels=204000，按 stride=1264 读取，未读 padding/越界，elapsed=4.767ms）
+  [PASS] flow.coords_consistent_with_find_color: 坐标语义一致：目标 A findImage=(84,527)、findColor(#7A1FA2, tol=2)=(84,527)，帧像素=0x7A1FA2；目标 B findImage=(364,536)、findColor(#1FA27A, tol=2)=(364,536)，帧像素=0x20A27A（截图通道取整偏差≤1）；两者均返回源图绝对坐标（含 region 偏移后仍为屏幕/源图坐标）
+  [PASS] flow.repeated_find_image_no_recopy: 同一缓存帧再次 acquire+findImage 5 次：每次返回同一 PixelBuffer 并命中 (84,527)，copyCount 不变（1），reuseCount +5（5），平均 acquire 复用 958.4ns、findImage 平均 1.697ms，未重复全量拷贝
+  [PASS] flow.performance_real_frame_region: 真实 1264x2800 截图右下角 region=Rect(764, 2300 - 1264, 2800)（500x500=250,000 像素，不含目标 A/B）用目标 A 120x90 模板默认 NCC+0.90 无命中 5 次扫描平均 5.96ms（最佳 5.75ms）< 100ms，searchedPixels=250000，hitCount=0，coarseCandidates=2，pruned=2493，refined=65
+  [PASS] flow.cleanup_releases_buffer_and_frame: 收尾 invalidate：旧帧 Bitmap 已回收（recycledCount 0→1），T21 缓存清空；PixelBuffer 释放（releaseCount=1），findImage 抛 IllegalStateException（PixelBuffer 已释放）且 stats.parameterError 记录、searchedRegion=null、searchedPixels=0；pixelCache copy=1（每帧仅 1 次）/ reuse=5 / release=1，无泄漏
+  [flow] 11/11 PASS
+[PASS] 真实缓存帧流程：11/11 PASS —— 1264x2800 帧 gen=1；PixelBufferCache 首次 acquire 全量拷贝 1 次（104ms，copyCount=1）；模板 prepare 一次耗时 57.54ms（A=120x90, B=96x72, C=40x30）；目标 A (84,527)-(204,617)：默认 NCC+0.90 在 region=(60,503,228,641) 命中 (84,527) score=0.9999 elapsed=1.711ms（searchedPixels=23184）；目标 B (364,536)-(460,608)：在 region=(340,512,484,632) 命中 (364,536) score=0.9999 elapsed=1.123ms；多模板交叉未命中（B 在 A 区域 null、A 在 B 区域 null、模板 C 在 A 区域 null）；越界 region 裁剪：(-20,507,244,657)→(0,507,244,657)（searchedPixels=36600）、(64,507,1764,677)→(64,507,1264,677)（searchedPixels=204000，elapsed=4.767ms）；与 T23 findColor 坐标语义一致：A findColor(#7A1FA2)=(84,527)、B findColor(#1FA27A)=(364,536)；同 generation 再次 acquire+findImage 5 次 copyCount 不变、reuseCount +5（平均 acquire 958.4ns、findImage 1.697ms）；真实帧右下角 500x500 无命中 5 次平均 5.96ms（最佳 5.75ms）< 100ms，searchedPixels=250000；收尾 invalidate 后旧帧 Bitmap 回收（recycledCount 0→1）、PixelBuffer 释放且 findImage 抛 IllegalStateException、pixelCache copy=1/reuse=5/release=1 无泄漏
+[screenshot] docs/evidence/T25-frame-flow-status.png (785319 bytes)
+[settings] list item ScriptLite T25 Normal: (252, 755, 805, 904)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=true
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[settings] bound: }
+[state 04-disconnected] selfTests(done=True,pass=True,n=9) flow(done=True,pass=True,n=11) pixelCache(gen=None,has=False,copy=1,reuse=5,release=1) screenshotCache(gen=1,has=False,recycled=1) service(connected=False,status=DISCONNECTED) logs=61
+[PASS] 清理：关闭 ScriptLite T25 Normal 测试服务，设备无残留 T25 无障碍服务，缓存为空
+[screenshot] docs/evidence/T25-disconnected.png (695491 bytes)
+RESULT: ALL PASS

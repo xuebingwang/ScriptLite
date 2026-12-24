@@ -1,0 +1,128 @@
+== :app T27 图色性能与区域约束真机验收 ==
+device: HONOR PPG-AN00 API 37
+wm size: Physical size: 1264x2800
+apk: app/build/outputs/apk/debug/app-debug.apk bytes=8694007 sha256=6927dd6ea7d6415e1becce154832489557e5fc44c4d515a1e213746a73a47591
+initial enabled_accessibility_services='com.scriptlite.app/com.scriptlite.a11y.ScriptAccessibilityService' accessibility_enabled='1'
+[settings] list item ScriptLite: (252, 1234, 805, 1310)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=true
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[settings] bound: }
+[install] adb install -r app/build/outputs/apk/debug/app-debug.apk
+Performing Streamed Install
+Success
+[screenshot] docs/evidence/app-T27-privacy.png (449777 bytes)
+[PASS] 首次启动隐私门禁：显示隐私说明与权限清单，未同意前不进入主界面
+[screenshot] docs/evidence/app-T27-home-disconnected.png (338741 bytes)
+[PASS] 同意隐私说明后进入主界面：底部四页导航保留，首页展示无障碍 DISCONNECTED 状态与 T27 入口
+[PASS] 进入 T27 页：目标 A (84, 485, 204, 575) 120x90、目标 B (364, 494, 460, 566) 96x72 1:1 显示且不重叠
+[state 01-disconnected] fullChain(done=True,pass=True,phase=disconnected,checks=14,failed=0) service(connected=False,status=DISCONNECTED) logs=20
+  [PASS] disconnected.disconnected_screenshot_not_connected: 服务未连接时 ScreenshotCache.get 返回 Failure(NOT_CONNECTED)：无障碍服务未连接（未开启、已被系统解绑或服务已销毁）；elapsed=4ms，主线程回调，未崩溃
+  [PASS] disconnected.failure_not_found_returns_null: 合成 96x72 源图（目标在 (34,22)）搜索 region=(0,0,30,72) 返回 null；hitCount=0, bestScore=null, parameterError=null, searchedPixels=2160
+  [PASS] disconnected.failure_region_out_of_bounds: region=(200,200,300,300) 完全越界：抛 IllegalArgumentException（region 完全超出图像范围: Rect(200, 200 - 300, 300) (96x72)），stats.parameterError 同步记录，searchedRegion=null、searchedPixels=0、hitCount=0
+  [PASS] disconnected.failure_empty_region: region=(30,30,30,40) 为空：抛 IllegalArgumentException（region 为空: Rect(30, 30 - 30, 40)），stats.parameterError 同步记录，searchedRegion=null、searchedPixels=0、hitCount=0
+  [PASS] disconnected.failure_invalid_threshold: threshold=1.5 越界：抛 IllegalArgumentException（threshold 必须在 [0,1] 内: 1.5），stats.parameterError 同步记录
+  [PASS] disconnected.failure_not_prepared: prepared=null：抛 IllegalArgumentException（模板未 prepare：请先调用 ImageMatcher.prepare(template) 或 TemplateMatcher.prepare(template)），stats.parameterError 同步记录
+  [PASS] disconnected.failure_released_buffer: 已释放源 buffer：抛 IllegalStateException（PixelBuffer 已释放），stats.parameterError 同步记录
+  [PASS] disconnected.failure_color_region_out_of_bounds: findColor region=(200,200,300,300) 完全越界：抛 IllegalArgumentException（region 完全超出图像范围: Rect(200, 200 - 300, 300) (96x72)），ColorSearchStats.parameterError 同步记录
+  [PASS] disconnected.failure_color_empty_region: findColor region=(30,30,30,40) 为空：抛 IllegalArgumentException（region 为空: Rect(30, 30 - 30, 40)），ColorSearchStats.parameterError 同步记录
+  [PASS] disconnected.constraint_multi_result_max_results_early_stop: findAllColors 纯色 64x48 maxResults=10：返回 10 个（首 (0,0) 末 (9,0)），scannedPixels=10（立即提前结束），resultLimitReached=true
+  [PASS] disconnected.constraint_multi_result_default_limit: findAllColors 默认 maxResults=1000：纯色区域共 3072 像素，返回 1000 个即提前结束，scannedPixels=1000，resultLimitReached=true
+  [PASS] disconnected.constraint_multi_result_unlimited: findAllColors maxResults=0（不限制结果数，仍受单次扫描上限保护）：返回全部 3072 个像素，scannedPixels=3072，resultLimitReached=false
+  [PASS] disconnected.constraint_multi_result_negative_rejected: findAllColors maxResults=-1：抛 IllegalArgumentException（maxResults 不能为负: -1），ColorSearchStats.parameterError 同步记录，scannedPixels=0、searchedRegion=null
+  [PASS] disconnected.constraint_invalid_limit_config_rejected: 非法 RegionLimitConfig(minWidth=0, maxScanPixels=0)：findImage 与 findColor 均抛 IllegalArgumentException（最小区域宽度必须 >= 1: 0），stats.parameterError 同步记录，未扫描
+  [disconnected] 14/14 PASS
+[screenshot] docs/evidence/app-T27-t27-disconnected.png (663908 bytes)
+[PASS] 未连接链路：ScreenshotCache.get 返回 Failure(NOT_CONNECTED)（主线程回调、未崩溃、无帧），合成多结果上限/提前结束/非法上限配置与失败路径全部 PASS
+[screenshot] docs/evidence/app-T27-settings.png (239726 bytes)
+[PASS] T27 页“去开启无障碍”按钮跳转到系统无障碍设置页（com.android.settings）
+[settings] list item ScriptLite: (252, 1214, 805, 1290)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=false
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='com.scriptlite.app/com.scriptlite.a11y.ScriptAccessibilityService' accessibility_enabled='1'
+[settings] bound: Service[label=ScriptLite, feedbackType[FEEDBACK_GENERIC], capabilities=161, eventTypes=[TYPE_WINDOW_STATE_CHANGED, TYPE_WINDOW_CONTENT_CHANGED], notificationTimeout=100, requestA11yBtn=false]}
+[screenshot] docs/evidence/app-T27-home-connected.png (334675 bytes)
+[PASS] 经系统无障碍设置页开启 ScriptLite：服务 CONNECTED，首页无障碍状态刷新为已开启
+[PASS] T27 页服务状态 CONNECTED：configWarnings=[]、capabilities=161、canTakeScreenshot=true、lastError=null、T21 缓存为空
+[state 03-connected-full] fullChain(done=True,pass=True,phase=connected,checks=46,failed=0) service(connected=True,status=CONNECTED) logs=80
+  [PASS] connected.frame_cache_success: source=REFRESH gen=1 size=1264x2800 elapsed=54ms mainThread=true
+  [PASS] connected.targets_visible: 目标 A 屏幕坐标 (84,485)-(204,575) 120x90；目标 B (364,494)-(460,566) 96x72；均位于 1264x2800 截图内且不重叠
+  [PASS] connected.pixelbuffer_acquire_single_copy: gen=1 1264x2800 stride=1264 全量拷贝一次耗时=67ms（copyCount=1）
+  [PASS] connected.find_image_a_default_ncc090: 默认 NCC+0.90 在 region=(60,461,228,599) 命中目标 A 左上角 (84,485) score=0.9999 width=120 height=90；searchedPixels=23184 hitCount=1 maxScanPixels=1000000 elapsed=21.232ms
+  [PASS] connected.find_image_b_default_ncc090: 默认 NCC+0.90 在 region=(340,470,484,590) 命中目标 B 左上角 (364,494) score=0.9999 width=96 height=72；searchedPixels=17280 hitCount=1 maxScanPixels=1000000 elapsed=2.690ms
+  [PASS] connected.find_image_not_found_returns_null: 不存在的模板 C 40x30 在 region=(60,461,228,599) 返回 null（hitCount=0, bestScore=null, parameterError=null, searchedPixels=23184）
+  [PASS] connected.find_color_a_tolerance: findColor(#7A1FA2, tol=2, region=(60,461,228,599)) 命中 (84,485) score=1.0000 scanned=4057/23184（首命中提前结束）elapsed=0.013ms；帧像素=0xFF7A1FA2
+  [PASS] connected.find_color_b_tolerance: findColor(#1FA27A, tol=2, region=(340,470,484,590)) 命中 (364,494) score=0.9961 scanned=3481/17280（首命中提前结束）elapsed=0.010ms；帧像素=0xFF20A27A
+  [PASS] connected.coords_consistent_find_image_and_find_color: 坐标一致：A findImage=(84,485)、findColor=(84,485)；B findImage=(364,494)、findColor=(364,494)；均为源图绝对坐标
+  [PASS] connected.repeated_acquire_same_generation_copy_count_unchanged: 同 generation 连续 acquire+findImage 5 次：每次返回同一 PixelBuffer 并命中 (84,485)；copyCount 保持 1（delta=0）；reuseCount +5（5）；平均 acquire 479.0ns、findImage 1.601ms
+  [PASS] connected.find_color_not_found_returns_null: findColor(#7A1FA2, tol=2) 在 region=(340,470,484,590) 返回 null（hitCount=0, scanned=17280, elapsed=0.036ms）
+  [PASS] connected.constraint_region_clip_image: findImage region=(-10,461,228,599) 自动裁剪为 (0,461,228,599)（searchedPixels=31464），仍命中源图绝对坐标 (84,485)，rejected=false
+  [PASS] connected.constraint_region_clip_color: findColor region=(60,461,1364,599) 自动裁剪为 (60,461,1264,599)，命中 (84,485)，scanned=28921，rejected=false
+  [PASS] connected.constraint_min_region_image_rejected: findImage 显式最小区域 169x139 拒绝 region=(60,461,228,599)（168x138）：抛 IllegalArgumentException（region 小于最小区域 169x139: Rect(60, 461 - 228, 599) (168x138)），stats.rejected=true、searchedPixels=0
+  [PASS] connected.constraint_min_region_color_rejected: findColor 显式最小区域 169x139 拒绝 region=(60,461,228,599)：抛 IllegalArgumentException（region 小于最小区域 169x139: Rect(60, 461 - 228, 599) (168x138)），stats.rejected=true、scannedPixels=0
+  [PASS] connected.constraint_max_scan_image_default_rejected: findImage 默认单次扫描上限 1000000 拒绝全屏 region=(0,0,1264,2800)（3539200 像素）：抛 IllegalArgumentException（region 扫描像素 3539200 超过单次扫描上限 1000000: Rect(0, 0 - 1264, 2800) (1264x2800)），stats.rejected=true、searchedPixels=0、未进入匹配
+  [PASS] connected.constraint_max_scan_color_default_rejected: findColor 默认单次扫描上限 1000000 拒绝全屏 region=(0,0,1264,2800)（3539200 像素）：抛 IllegalArgumentException（region 扫描像素 3539200 超过单次扫描上限 1000000: Rect(0, 0 - 1264, 2800) (1264x2800)），stats.rejected=true、scannedPixels=0、未进入扫描
+  [PASS] connected.constraint_image_custom_limit_boundary: findImage 自定义 maxScanPixels=23184 恰好允许 region=(60,461,228,599) 并命中 (84,485)；maxScanPixels=23183 拒绝（region 扫描像素 23184 超过单次扫描上限 23183: Rect(60, 461 - 228, 599) (168x138)），searchedPixels=0
+  [PASS] connected.constraint_color_max_scan_exact_limit: findColor region=(0,1800,1000,2800)（1000000 像素）允许并全扫描 scanned=1000000；region=(0,1800,1001,2800)（1001000 像素）拒绝（region 扫描像素 1001000 超过单次扫描上限 1000000: Rect(0, 1800 - 1001, 2800) (1001x1000)），rejected=true、scannedPixels=0
+  [PASS] connected.perf_find_image_a_default_ncc090: find_image_a_default_ncc090 20 次样本：avg=0.647ms p50=0.642ms p95=0.666ms max=0.666ms（P95 预算 ≤150.0ms，最大预算 ≤500.0ms）
+  [PASS] connected.perf_find_image_a_samples_valid: findImage A 性能采样 20 次全部命中 (84,485)，无参数错误
+  [PASS] connected.perf_find_image_b_default_ncc090: find_image_b_default_ncc090 20 次样本：avg=0.433ms p50=0.430ms p95=0.463ms max=0.465ms（P95 预算 ≤150.0ms，最大预算 ≤500.0ms）
+  [PASS] connected.perf_find_image_b_samples_valid: findImage B 性能采样 20 次全部命中 (364,494)，无参数错误
+  [PASS] connected.perf_find_image_large_500x500_no_hit: find_image_large_500x500_no_hit 5 次样本：avg=1.943ms p50=1.753ms p95=2.251ms max=2.251ms（P95 预算 ≤150.0ms，最大预算 ≤500.0ms）
+  [PASS] connected.perf_find_image_large_samples_valid: findImage 500x500 无命中性能采样 5 次全部返回 null，searchedPixels=250000
+  [PASS] connected.perf_find_color_a_tolerance2: find_color_a_tolerance2 20 次样本：avg=0.009ms p50=0.008ms p95=0.009ms max=0.013ms（P95 预算 ≤100.0ms，最大预算 ≤500.0ms）
+  [PASS] connected.perf_find_color_a_samples_valid: findColor A 性能采样 20 次全部命中 (84,485)，首命中提前结束
+  [PASS] connected.perf_find_color_b_tolerance2: find_color_b_tolerance2 20 次样本：avg=0.008ms p50=0.008ms p95=0.008ms max=0.011ms（P95 预算 ≤100.0ms，最大预算 ≤500.0ms）
+  [PASS] connected.perf_find_color_b_samples_valid: findColor B 性能采样 20 次全部命中 (364,494)，首命中提前结束
+  [PASS] connected.perf_find_color_large_500x500_no_hit: find_color_large_500x500_no_hit 5 次样本：avg=0.419ms p50=0.410ms p95=0.456ms max=0.456ms（P95 预算 ≤100.0ms，最大预算 ≤500.0ms）
+  [PASS] connected.perf_find_color_large_samples_valid: findColor 500x500 无命中性能采样 5 次全部返回 null，scannedPixels=250000
+  [PASS] connected.ncc_review_real_frame: NCC@0.90 真实帧复核：默认 A score=0.9999、B score=0.9999，minScore=0.9999，相对 0.90 余量=0.0999；阈值 0.80/0.90/0.95/0.99 扫描全部命中 A/B；模板 C 默认 0.90 返回 null；建议维持默认 NCC@0.90
+  [PASS] connected.failure_not_found_returns_null: 合成 96x72 源图（目标在 (34,22)）搜索 region=(0,0,30,72) 返回 null；hitCount=0, bestScore=null, parameterError=null, searchedPixels=2160
+  [PASS] connected.failure_region_out_of_bounds: region=(200,200,300,300) 完全越界：抛 IllegalArgumentException（region 完全超出图像范围: Rect(200, 200 - 300, 300) (96x72)），stats.parameterError 同步记录，searchedRegion=null、searchedPixels=0、hitCount=0
+  [PASS] connected.failure_empty_region: region=(30,30,30,40) 为空：抛 IllegalArgumentException（region 为空: Rect(30, 30 - 30, 40)），stats.parameterError 同步记录，searchedRegion=null、searchedPixels=0、hitCount=0
+  [PASS] connected.failure_invalid_threshold: threshold=1.5 越界：抛 IllegalArgumentException（threshold 必须在 [0,1] 内: 1.5），stats.parameterError 同步记录
+  [PASS] connected.failure_not_prepared: prepared=null：抛 IllegalArgumentException（模板未 prepare：请先调用 ImageMatcher.prepare(template) 或 TemplateMatcher.prepare(template)），stats.parameterError 同步记录
+  [PASS] connected.failure_released_buffer: 已释放源 buffer：抛 IllegalStateException（PixelBuffer 已释放），stats.parameterError 同步记录
+  [PASS] connected.failure_color_region_out_of_bounds: findColor region=(200,200,300,300) 完全越界：抛 IllegalArgumentException（region 完全超出图像范围: Rect(200, 200 - 300, 300) (96x72)），ColorSearchStats.parameterError 同步记录
+  [PASS] connected.failure_color_empty_region: findColor region=(30,30,30,40) 为空：抛 IllegalArgumentException（region 为空: Rect(30, 30 - 30, 40)），ColorSearchStats.parameterError 同步记录
+  [PASS] connected.constraint_multi_result_max_results_early_stop: findAllColors 纯色 64x48 maxResults=10：返回 10 个（首 (0,0) 末 (9,0)），scannedPixels=10（立即提前结束），resultLimitReached=true
+  [PASS] connected.constraint_multi_result_default_limit: findAllColors 默认 maxResults=1000：纯色区域共 3072 像素，返回 1000 个即提前结束，scannedPixels=1000，resultLimitReached=true
+  [PASS] connected.constraint_multi_result_unlimited: findAllColors maxResults=0（不限制结果数，仍受单次扫描上限保护）：返回全部 3072 个像素，scannedPixels=3072，resultLimitReached=false
+  [PASS] connected.constraint_multi_result_negative_rejected: findAllColors maxResults=-1：抛 IllegalArgumentException（maxResults 不能为负: -1），ColorSearchStats.parameterError 同步记录，scannedPixels=0、searchedRegion=null
+  [PASS] connected.constraint_invalid_limit_config_rejected: 非法 RegionLimitConfig(minWidth=0, maxScanPixels=0)：findImage 与 findColor 均抛 IllegalArgumentException（最小区域宽度必须 >= 1: 0），stats.parameterError 同步记录，未扫描
+  [PASS] connected.cleanup_releases_buffer_and_frame: 收尾 invalidate：旧帧 Bitmap 已回收（recycledCount 0→1），T21 缓存清空；PixelBuffer 释放（releaseCount=1），findImage/findColor 抛 IllegalStateException 且 stats.parameterError 记录；pixelCache copy=1（每帧仅 1 次）/ reuse=5 / release=1，无泄漏
+  [connected] 46/46 PASS
+[screenshot] docs/evidence/app-T27-t27-connected-result.png (611145 bytes)
+[screenshot] docs/evidence/app-T27-t27-connected-status.png (653581 bytes)
+[PASS] 已连接真实帧链路：46/46 PASS —— 截图 1264x2800 gen=1（54ms、主线程回调）；PixelBufferCache 首次 acquire 全量拷贝 1 次（67.0ms，copyCount=1），同 generation 重复 acquire 5 次 copyCount 不变（delta=0、reuse +5，平均 acquire 479.0ns）；findImage A 84,485 默认 NCC@0.90 score=0.9999、B 364,494 score=0.9999，P95 A=0.666ms / B=0.463ms / 500x500=2.251ms；findColor 容差 2 命中 A/B，P95 A=0.009ms / B=0.008ms / 500x500=0.456ms；findImage/findColor 坐标一致；区域约束：越界裁剪 PASS、最小区域拒绝 PASS、默认上限 1,000,000 拒绝全屏 3539200 px PASS、精确边界 1,000,000 允许/1,001,000 拒绝 PASS、多结果 maxResults=10 提前结束 scanned=10 PASS；NCC@0.90 复核 minScore=0.9999 余量=0.0999，阈值 0.80/0.90/0.95/0.99 全部命中，模板 C 未命中；失败路径与已释放 buffer 异常/parameterError 均可观测；收尾 invalidate 释放 buffer（releaseCount=1）并回收旧帧 Bitmap（recycledCount 0→1），无泄漏
+[report] wrote docs/evidence/app-T27-性能报告.md
+[settings] list item ScriptLite: (252, 1225, 805, 1301)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=true
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[settings] bound: }
+[screenshot] docs/evidence/app-T27-home-after-cleanup.png (336276 bytes)
+[PASS] 关闭 ScriptLite 无障碍服务后：首页状态恢复 DISCONNECTED
+[PASS] 关闭服务后 T27 页：服务状态 DISCONNECTED、T21 缓存为空
+[state 05-disconnected-after-cleanup] fullChain(done=True,pass=True,phase=disconnected,checks=14,failed=0) service(connected=False,status=DISCONNECTED) logs=80
+  [PASS] disconnected-after-cleanup.disconnected_screenshot_not_connected: 服务未连接时 ScreenshotCache.get 返回 Failure(NOT_CONNECTED)：无障碍服务未连接（未开启、已被系统解绑或服务已销毁）；elapsed=7ms，主线程回调，未崩溃
+  [PASS] disconnected-after-cleanup.failure_not_found_returns_null: 合成 96x72 源图（目标在 (34,22)）搜索 region=(0,0,30,72) 返回 null；hitCount=0, bestScore=null, parameterError=null, searchedPixels=2160
+  [PASS] disconnected-after-cleanup.failure_region_out_of_bounds: region=(200,200,300,300) 完全越界：抛 IllegalArgumentException（region 完全超出图像范围: Rect(200, 200 - 300, 300) (96x72)），stats.parameterError 同步记录，searchedRegion=null、searchedPixels=0、hitCount=0
+  [PASS] disconnected-after-cleanup.failure_empty_region: region=(30,30,30,40) 为空：抛 IllegalArgumentException（region 为空: Rect(30, 30 - 30, 40)），stats.parameterError 同步记录，searchedRegion=null、searchedPixels=0、hitCount=0
+  [PASS] disconnected-after-cleanup.failure_invalid_threshold: threshold=1.5 越界：抛 IllegalArgumentException（threshold 必须在 [0,1] 内: 1.5），stats.parameterError 同步记录
+  [PASS] disconnected-after-cleanup.failure_not_prepared: prepared=null：抛 IllegalArgumentException（模板未 prepare：请先调用 ImageMatcher.prepare(template) 或 TemplateMatcher.prepare(template)），stats.parameterError 同步记录
+  [PASS] disconnected-after-cleanup.failure_released_buffer: 已释放源 buffer：抛 IllegalStateException（PixelBuffer 已释放），stats.parameterError 同步记录
+  [PASS] disconnected-after-cleanup.failure_color_region_out_of_bounds: findColor region=(200,200,300,300) 完全越界：抛 IllegalArgumentException（region 完全超出图像范围: Rect(200, 200 - 300, 300) (96x72)），ColorSearchStats.parameterError 同步记录
+  [PASS] disconnected-after-cleanup.failure_color_empty_region: findColor region=(30,30,30,40) 为空：抛 IllegalArgumentException（region 为空: Rect(30, 30 - 30, 40)），ColorSearchStats.parameterError 同步记录
+  [PASS] disconnected-after-cleanup.constraint_multi_result_max_results_early_stop: findAllColors 纯色 64x48 maxResults=10：返回 10 个（首 (0,0) 末 (9,0)），scannedPixels=10（立即提前结束），resultLimitReached=true
+  [PASS] disconnected-after-cleanup.constraint_multi_result_default_limit: findAllColors 默认 maxResults=1000：纯色区域共 3072 像素，返回 1000 个即提前结束，scannedPixels=1000，resultLimitReached=true
+  [PASS] disconnected-after-cleanup.constraint_multi_result_unlimited: findAllColors maxResults=0（不限制结果数，仍受单次扫描上限保护）：返回全部 3072 个像素，scannedPixels=3072，resultLimitReached=false
+  [PASS] disconnected-after-cleanup.constraint_multi_result_negative_rejected: findAllColors maxResults=-1：抛 IllegalArgumentException（maxResults 不能为负: -1），ColorSearchStats.parameterError 同步记录，scannedPixels=0、searchedRegion=null
+  [PASS] disconnected-after-cleanup.constraint_invalid_limit_config_rejected: 非法 RegionLimitConfig(minWidth=0, maxScanPixels=0)：findImage 与 findColor 均抛 IllegalArgumentException（最小区域宽度必须 >= 1: 0），stats.parameterError 同步记录，未扫描
+  [disconnected-after-cleanup] 14/14 PASS
+[screenshot] docs/evidence/app-T27-t27-disconnected-after-cleanup.png (652836 bytes)
+[PASS] 清理后再次运行未连接链路：仍返回 NOT_CONNECTED（不崩溃），合成约束与失败路径 PASS
+final enabled_accessibility_services='' accessibility_enabled='0'
+[crash] logcat -b crash 无本应用 FATAL 记录；pid=13603
+[PASS] 设备状态恢复：产品无障碍服务关闭、enabled_accessibility_services 与 accessibility_enabled 恢复初始值；无崩溃
+RESULT: ALL PASS

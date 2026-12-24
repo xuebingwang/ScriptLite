@@ -1,0 +1,106 @@
+== T20 takeScreenshot() 正式封装真机验收 ==
+device: HONOR PPG-AN00 API 37
+t20 demo apk bytes: 2890609
+initial enabled_accessibility_services: ''
+[state 01-disconnected] status=DISCONNECTED connected=False connCount=0 shot(success=0,failure=0,streak=0,circuitUntil=None,lastErr=None) lastOutcome=none faultCalls=0/0 actions=0 logs=0
+[PASS] 未开启服务：初始状态 DISCONNECTED / config=null / 无截图记录
+[state 02-not-connected-async] status=DISCONNECTED connected=False connCount=0 shot(success=0,failure=1,streak=0,circuitUntil=None,lastErr=NOT_CONNECTED) lastOutcome=capture:NOT_CONNECTED faultCalls=0/0 actions=2 logs=3
+[PASS] 未连接（异步）：主线程回调 Failure(NOT_CONNECTED)，lastError/lastScreenshotError/日志均记录，不计入连续失败
+[state 03-not-connected-sync] status=DISCONNECTED connected=False connCount=0 shot(success=0,failure=2,streak=0,circuitUntil=None,lastErr=NOT_CONNECTED) lastOutcome=sync_capture:NOT_CONNECTED faultCalls=0/0 actions=4 logs=6
+[PASS] 未连接（同步兼容接口）：仍抛 AccessibilityNotConnectedException，共用统一错误码/状态/日志
+[screenshot] docs/evidence/T20-disconnected.png (444440 bytes)
+[screenshot] docs/evidence/T20-disconnected-status.png (496017 bytes)
+[settings] list item ScriptLite T20 Invalid: (252, 2112, 805, 2261)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=false
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='com.scriptlite.spike.t20/com.scriptlite.spike.t20.T20InvalidService' accessibility_enabled='1'
+[settings] bound: Service[label=ScriptLite T20 Invalid, feedbackType[FEEDBACK_GENERIC], capabilities=33, eventTypes=[TYPE_WINDOW_STATE_CHANGED, TYPE_WINDOW_CONTENT_CHANGED], notificationTimeout=100, requestA11yBtn=false]}
+[state 04-config-invalid] status=CONFIG_INVALID connected=True connCount=1 shot(success=0,failure=2,streak=0,circuitUntil=None,lastErr=NOT_CONNECTED) lastOutcome=sync_capture:NOT_CONNECTED faultCalls=0/0 actions=4 logs=10
+[PASS] 配置无效：服务 CONFIG_INVALID，告警明确缺少 canTakeScreenshot，lastError=CONFIG_INCOMPLETE
+[state 05-config-invalid-capture] status=CONFIG_INVALID connected=True connCount=1 shot(success=0,failure=3,streak=0,circuitUntil=None,lastErr=SCREENSHOT_CONFIG_INVALID) lastOutcome=capture:SCREENSHOT_CONFIG_INVALID faultCalls=0/0 actions=6 logs=14
+[PASS] 配置无效截图：提交系统前拒绝为 SCREENSHOT_CONFIG_INVALID，记录日志/快照，不计入连续失败
+[screenshot] docs/evidence/T20-config-invalid-status.png (590280 bytes)
+[settings] list item ScriptLite T20 Invalid: (252, 2112, 805, 2261)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=true
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[settings] bound: }
+[state 06-invalid-disabled] status=DISCONNECTED connected=False connCount=6 shot(success=0,failure=3,streak=0,circuitUntil=None,lastErr=SCREENSHOT_CONFIG_INVALID) lastOutcome=capture:SCREENSHOT_CONFIG_INVALID faultCalls=0/0 actions=6 logs=46
+[settings] list item ScriptLite T20 Normal: (252, 759, 805, 908)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=false
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='com.scriptlite.spike.t20/com.scriptlite.spike.t20.T20Service' accessibility_enabled='1'
+[settings] bound: Service[label=ScriptLite T20 Normal, feedbackType[FEEDBACK_GENERIC], capabilities=161, eventTypes=[TYPE_WINDOW_STATE_CHANGED, TYPE_WINDOW_CONTENT_CHANGED], notificationTimeout=100, requestA11yBtn=false]}
+[state 07-connected] status=CONNECTED connected=True connCount=7 shot(success=0,failure=3,streak=0,circuitUntil=None,lastErr=SCREENSHOT_CONFIG_INVALID) lastOutcome=capture:SCREENSHOT_CONFIG_INVALID faultCalls=0/0 actions=6 logs=50
+[PASS] 正常服务：CONNECTED，正式配置校验通过（eventTypes=0x820 / capabilities=0xa1 / 100ms）
+[state 08-async-success] status=CONNECTED connected=True connCount=7 shot(success=1,failure=3,streak=0,circuitUntil=None,lastErr=None) lastOutcome=capture:OK faultCalls=0/0 actions=8 logs=55
+[PASS] 成功截图（异步）：主线程回调 Success，1264x2800，lastError 清空，派发/成功日志与快照计数更新
+[state 09-sync-success] status=CONNECTED connected=True connCount=7 shot(success=2,failure=3,streak=0,circuitUntil=None,lastErr=None) lastOutcome=sync_capture:OK faultCalls=0/0 actions=10 logs=60
+[PASS] 同步兼容接口：后台线程调用仍返回 1264x2800，与异步接口共享节流/状态/日志
+[screenshot] docs/evidence/T20-connected.png (486658 bytes)
+[screenshot] docs/evidence/T20-connected-status.png (613974 bytes)
+[screenshot] docs/evidence/T20-screenshot-success.png (486658 bytes)
+[state 10-burst-throttle] status=CONNECTED connected=True connCount=7 shot(success=4,failure=3,streak=0,circuitUntil=None,lastErr=None) lastOutcome=burst_2:OK faultCalls=0/0 actions=13 logs=70
+[PASS] 连续两次异步截图：均成功，burst_1=51ms / burst_2=415ms，第二次经封装层 350ms 节流队列等待，未触发平台限频 errorCode=3
+[settings] list item ScriptLite T20 Normal: (252, 757, 805, 906)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=true
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[settings] bound: }
+[state 11-normal-disabled] status=DISCONNECTED connected=False connCount=11 shot(success=4,failure=3,streak=0,circuitUntil=None,lastErr=None) lastOutcome=burst_2:OK faultCalls=0/0 actions=13 logs=95
+[state 12-disconnected-capture] status=DISCONNECTED connected=False connCount=11 shot(success=4,failure=4,streak=0,circuitUntil=None,lastErr=NOT_CONNECTED) lastOutcome=capture:NOT_CONNECTED faultCalls=0/0 actions=15 logs=98
+[PASS] 断连后截图：用户关闭服务后 lastDisconnect=UNBOUND，请求以 NOT_CONNECTED 拒绝，保留断开原因
+[settings] list item ScriptLite T20 Timeout: (252, 1629, 805, 1778)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=false
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='com.scriptlite.spike.t20/com.scriptlite.spike.t20.T20TimeoutService' accessibility_enabled='1'
+[settings] bound: Service[label=ScriptLite T20 Timeout, feedbackType[FEEDBACK_GENERIC], capabilities=161, eventTypes=[TYPE_WINDOW_STATE_CHANGED, TYPE_WINDOW_CONTENT_CHANGED], notificationTimeout=100, requestA11yBtn=false]}
+[state 13-timeout-connected] status=CONNECTED connected=True connCount=12 shot(success=4,failure=4,streak=0,circuitUntil=None,lastErr=NOT_CONNECTED) lastOutcome=capture:NOT_CONNECTED faultCalls=0/0 actions=15 logs=102
+[state 14-timeout] status=CONNECTED connected=True connCount=12 shot(success=4,failure=5,streak=1,circuitUntil=None,lastErr=SCREENSHOT_TIMEOUT) lastOutcome=capture_timeout:SCREENSHOT_TIMEOUT faultCalls=0/1 actions=17 logs=108
+[PASS] 超时：系统回调不返回，按总超时 700ms 回调 SCREENSHOT_TIMEOUT（实际 701ms），连续失败=1，日志/状态/失败计数完整
+[screenshot] docs/evidence/T20-timeout-status.png (737971 bytes)
+[state 15-inflight-pending] status=CONNECTED connected=True connCount=12 shot(success=4,failure=5,streak=1,circuitUntil=None,lastErr=SCREENSHOT_TIMEOUT) lastOutcome=capture_timeout:SCREENSHOT_TIMEOUT faultCalls=0/2 actions=18 logs=113
+[settings] list item ScriptLite T20 Timeout: (252, 1619, 805, 1768)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=true
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[settings] bound: }
+[state 16-inflight-disconnect] status=DISCONNECTED connected=False connCount=16 shot(success=4,failure=6,streak=0,circuitUntil=None,lastErr=NOT_CONNECTED) lastOutcome=capture_long:NOT_CONNECTED faultCalls=0/2 actions=19 logs=141
+[PASS] 等待系统回调期间服务断开：60s 请求在 12459ms 内立即以 NOT_CONNECTED 结束，日志记录 reason=service_disconnected_waiting，lastScreenshotError=NOT_CONNECTED，lastDisconnect=UNBOUND
+[state 17-timeout-disabled-capture] status=DISCONNECTED connected=False connCount=16 shot(success=4,failure=7,streak=0,circuitUntil=None,lastErr=NOT_CONNECTED) lastOutcome=capture:NOT_CONNECTED faultCalls=0/2 actions=21 logs=144
+[PASS] 断连保持：服务关闭后再次截图仍为 NOT_CONNECTED，lastDisconnect=UNBOUND 保留
+[settings] list item ScriptLite T20 Failure: (252, 2302, 805, 2451)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=false
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='com.scriptlite.spike.t20/com.scriptlite.spike.t20.T20FailureService' accessibility_enabled='1'
+[settings] bound: Service[label=ScriptLite T20 Failure, feedbackType[FEEDBACK_GENERIC], capabilities=161, eventTypes=[TYPE_WINDOW_STATE_CHANGED, TYPE_WINDOW_CONTENT_CHANGED], notificationTimeout=100, requestA11yBtn=false]}
+[state 18-failure-connected] status=CONNECTED connected=True connCount=17 shot(success=4,failure=7,streak=0,circuitUntil=None,lastErr=NOT_CONNECTED) lastOutcome=capture:NOT_CONNECTED faultCalls=0/2 actions=21 logs=148
+[state 19-security-rejected] status=CONNECTED connected=True connCount=17 shot(success=4,failure=8,streak=0,circuitUntil=None,lastErr=SCREENSHOT_CONFIG_INVALID) lastOutcome=capture_fail:SCREENSHOT_CONFIG_INVALID faultCalls=1/2 actions=24 logs=155
+[PASS] 系统拒绝（SecurityException）：映射为 SCREENSHOT_CONFIG_INVALID，记录异常/日志/状态，不计入连续失败
+[state 20-consecutive-failures] status=CONNECTED connected=True connCount=17 shot(success=4,failure=12,streak=3,circuitUntil=642359047,lastErr=SCREENSHOT_FAILED) lastOutcome=capture_fail:SCREENSHOT_FAILED faultCalls=4/2 actions=33 logs=178
+[PASS] 系统拒绝（onFailure errorCode=6）：3 次连续失败均回调 SCREENSHOT_FAILED/errorCode=6；第 4 次在冷却期被拒绝为 SCREENSHOT_FAILED（不调用系统，fault calls 保持 4），连续失败=3、冷却截止已记录
+[screenshot] docs/evidence/T20-failure-circuit-status.png (799793 bytes)
+[state 21-circuit-probe] status=CONNECTED connected=True connCount=17 shot(success=4,failure=13,streak=4,circuitUntil=642367813,lastErr=SCREENSHOT_FAILED) lastOutcome=capture_fail:SCREENSHOT_FAILED faultCalls=5/2 actions=35 logs=187
+[PASS] 冷却到期探测：冷却 4s 后允许再次提交系统（fault calls +1，errorCode=6），失败后熔断重新开启（连续失败=4）
+[settings] list item ScriptLite T20 Failure: (252, 2297, 805, 2446)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=true
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[settings] bound: }
+[settings] list item ScriptLite T20 Normal: (252, 735, 805, 884)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=false
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='com.scriptlite.spike.t20/com.scriptlite.spike.t20.T20Service' accessibility_enabled='1'
+[settings] bound: Service[label=ScriptLite T20 Normal, feedbackType[FEEDBACK_GENERIC], capabilities=161, eventTypes=[TYPE_WINDOW_STATE_CHANGED, TYPE_WINDOW_CONTENT_CHANGED], notificationTimeout=100, requestA11yBtn=false]}
+[state 22-recovered-connected] status=CONNECTED connected=True connCount=22 shot(success=4,failure=13,streak=0,circuitUntil=None,lastErr=SCREENSHOT_FAILED) lastOutcome=capture_fail:SCREENSHOT_FAILED faultCalls=5/2 actions=35 logs=200
+[state 23-recovered-capture] status=CONNECTED connected=True connCount=22 shot(success=5,failure=13,streak=0,circuitUntil=None,lastErr=None) lastOutcome=capture:OK faultCalls=5/2 actions=37 logs=200
+[PASS] 恢复：重连正常服务后连续失败/熔断清零，lastError 清空，再次截图成功 1264x2800
+[screenshot] docs/evidence/T20-recovered.png (488716 bytes)
+[screenshot] docs/evidence/T20-recovered-status.png (793614 bytes)
+[settings] list item ScriptLite T20 Normal: (252, 807, 805, 956)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=true
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[settings] bound: }
+[PASS] 清理：关闭 T20 Normal/Invalid/Timeout/Failure 全部测试服务，不残留 T20 无障碍服务
+RESULT: ALL PASS

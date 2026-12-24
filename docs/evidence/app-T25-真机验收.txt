@@ -1,0 +1,88 @@
+== :app T25 产品接入真机验收 ==
+device: HONOR PPG-AN00 API 37
+wm size: Physical size: 1264x2800
+apk: app/build/outputs/apk/debug/app-debug.apk bytes=8543603 sha256=44af428062f61e57d94f51154181da4c75e1462a694fd06f77874f8d8daf4d06
+initial enabled_accessibility_services='' accessibility_enabled='0'
+[install] adb install -r app/build/outputs/apk/debug/app-debug.apk
+Performing Streamed Install
+Success
+[screenshot] docs/evidence/app-T25-privacy.png (446799 bytes)
+[PASS] 首次启动隐私门禁：显示隐私说明与权限清单，未同意前不进入主界面
+[screenshot] docs/evidence/app-T25-home-disconnected.png (354866 bytes)
+[PASS] 同意隐私说明后进入主界面：底部四页导航保留，首页展示无障碍 DISCONNECTED 状态与开启引导/自检入口
+[screenshot] docs/evidence/app-T25-about-disconnected.png (388005 bytes)
+[PASS] 关于页无障碍状态动态展示为未开启（DISCONNECTED）
+[PASS] 进入产品自检页：目标 A (84, 485, 204, 575) 120x90、目标 B (364, 494, 460, 566) 96x72 1:1 显示且不重叠
+[state 01-disconnected] fullChain(done=True,pass=True,phase=disconnected,checks=9,failed=0) service(connected=False,status=DISCONNECTED) logs=15
+  [PASS] disconnected.disconnected_screenshot_not_connected: 服务未连接时 ScreenshotCache.get 返回 Failure(NOT_CONNECTED)：无障碍服务未连接（未开启、已被系统解绑或服务已销毁）；elapsed=5ms，主线程回调，未崩溃
+  [PASS] disconnected.failure_not_found_returns_null: 合成 96x72 源图（目标在 (34,22)）搜索 region=(0,0,30,72) 返回 null；hitCount=0, bestScore=null, parameterError=null, searchedPixels=2160
+  [PASS] disconnected.failure_region_out_of_bounds: region=(200,200,300,300) 完全越界：抛 IllegalArgumentException（region 完全超出图像范围: Rect(200, 200 - 300, 300) (96x72)），stats.parameterError 同步记录，searchedRegion=null、searchedPixels=0、hitCount=0
+  [PASS] disconnected.failure_empty_region: region=(30,30,30,40) 为空：抛 IllegalArgumentException（region 为空: Rect(30, 30 - 30, 40)），stats.parameterError 同步记录，searchedRegion=null、searchedPixels=0、hitCount=0
+  [PASS] disconnected.failure_invalid_threshold: threshold=1.5 越界：抛 IllegalArgumentException（threshold 必须在 [0,1] 内: 1.5），stats.parameterError 同步记录
+  [PASS] disconnected.failure_not_prepared: prepared=null：抛 IllegalArgumentException（模板未 prepare：请先调用 ImageMatcher.prepare(template) 或 TemplateMatcher.prepare(template)），stats.parameterError 同步记录
+  [PASS] disconnected.failure_released_buffer: 已释放源 buffer：抛 IllegalStateException（PixelBuffer 已释放），stats.parameterError 同步记录
+  [PASS] disconnected.failure_color_region_out_of_bounds: findColor region=(200,200,300,300) 完全越界：抛 IllegalArgumentException（region 完全超出图像范围: Rect(200, 200 - 300, 300) (96x72)），ColorSearchStats.parameterError 同步记录
+  [PASS] disconnected.failure_color_empty_region: findColor region=(30,30,30,40) 为空：抛 IllegalArgumentException（region 为空: Rect(30, 30 - 30, 40)），ColorSearchStats.parameterError 同步记录
+  [disconnected] 9/9 PASS
+[screenshot] docs/evidence/app-T25-check-disconnected.png (679814 bytes)
+[PASS] 未连接一键运行完整链路：ScreenshotCache.get 返回 Failure(NOT_CONNECTED)（主线程回调、未崩溃、无帧），未命中/region 越界/空 region/非法 threshold/未 prepare/已释放 buffer/找色越界与空 region 失败路径全部 PASS
+[screenshot] docs/evidence/app-T25-settings.png (237673 bytes)
+[PASS] 自检页“去开启无障碍”按钮跳转到系统无障碍设置页（com.android.settings）
+[settings] list item ScriptLite: (252, 1422, 805, 1498)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=false
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='com.scriptlite.app/com.scriptlite.a11y.ScriptAccessibilityService' accessibility_enabled='1'
+[settings] bound: Service[label=ScriptLite, feedbackType[FEEDBACK_GENERIC], capabilities=161, eventTypes=[TYPE_WINDOW_STATE_CHANGED, TYPE_WINDOW_CONTENT_CHANGED], notificationTimeout=100, requestA11yBtn=false]}
+[screenshot] docs/evidence/app-T25-home-connected.png (351286 bytes)
+[screenshot] docs/evidence/app-T25-about-connected.png (387922 bytes)
+[PASS] 经系统无障碍设置页开启 ScriptLite：服务 CONNECTED，首页与关于页无障碍状态刷新为已开启
+[PASS] 产品自检页服务状态 CONNECTED：configWarnings=[]、capabilities=161、canTakeScreenshot=true、lastError=null、T21 缓存为空
+[state 03-connected-full] fullChain(done=True,pass=True,phase=connected,checks=20,failed=0) service(connected=True,status=CONNECTED) logs=60
+  [PASS] connected.frame_cache_success: source=REFRESH gen=1 size=1264x2800 elapsed=53ms mainThread=true
+  [PASS] connected.targets_visible: 目标 A 屏幕坐标 (84,485)-(204,575) 120x90；目标 B (364,494)-(460,566) 96x72；均位于 1264x2800 截图内且不重叠
+  [PASS] connected.pixelbuffer_acquire_single_copy: gen=1 1264x2800 stride=1264 全量拷贝一次耗时=71ms（copyCount=1）
+  [PASS] connected.find_image_a_default_ncc090: 默认 NCC+0.90 在 region=(60,461,228,599) 命中目标 A 左上角 (84,485) score=0.9999 width=120 height=90；searchedPixels=23184 hitCount=1 elapsed=18.054ms
+  [PASS] connected.find_image_b_default_ncc090: 默认 NCC+0.90 在 region=(340,470,484,590) 命中目标 B 左上角 (364,494) score=0.9999 width=96 height=72；searchedPixels=17280 hitCount=1 elapsed=2.780ms
+  [PASS] connected.find_image_not_found_returns_null: 不存在的模板 C 40x30 在 region=(60,461,228,599) 返回 null（hitCount=0, bestScore=null, parameterError=null, searchedPixels=23184）
+  [PASS] connected.find_color_a_tolerance: findColor(#7A1FA2, tol=2, region=(60,461,228,599)) 命中 (84,485) score=1.0000 scanned=4057 elapsed=0.402ms；帧像素=0xFF7A1FA2
+  [PASS] connected.find_color_b_tolerance: findColor(#1FA27A, tol=2, region=(340,470,484,590)) 命中 (364,494) score=0.9961 scanned=3481 elapsed=0.336ms；帧像素=0xFF20A27A
+  [PASS] connected.coords_consistent_find_image_and_find_color: 坐标一致：A findImage=(84,485)、findColor=(84,485)；B findImage=(364,494)、findColor=(364,494)；均为源图绝对坐标
+  [PASS] connected.repeated_acquire_same_generation_copy_count_unchanged: 同 generation 连续 acquire+findImage 5 次：每次返回同一 PixelBuffer 并命中 (84,485)；copyCount 保持 1（delta=0）；reuseCount +5（5）；平均 acquire 551.8ns、findImage 1.594ms
+  [PASS] connected.find_color_not_found_returns_null: findColor(#7A1FA2, tol=2) 在 region=(340,470,484,590) 返回 null（hitCount=0, scanned=17280, elapsed=1.530ms）
+  [PASS] connected.failure_not_found_returns_null: 合成 96x72 源图（目标在 (34,22)）搜索 region=(0,0,30,72) 返回 null；hitCount=0, bestScore=null, parameterError=null, searchedPixels=2160
+  [PASS] connected.failure_region_out_of_bounds: region=(200,200,300,300) 完全越界：抛 IllegalArgumentException（region 完全超出图像范围: Rect(200, 200 - 300, 300) (96x72)），stats.parameterError 同步记录，searchedRegion=null、searchedPixels=0、hitCount=0
+  [PASS] connected.failure_empty_region: region=(30,30,30,40) 为空：抛 IllegalArgumentException（region 为空: Rect(30, 30 - 30, 40)），stats.parameterError 同步记录，searchedRegion=null、searchedPixels=0、hitCount=0
+  [PASS] connected.failure_invalid_threshold: threshold=1.5 越界：抛 IllegalArgumentException（threshold 必须在 [0,1] 内: 1.5），stats.parameterError 同步记录
+  [PASS] connected.failure_not_prepared: prepared=null：抛 IllegalArgumentException（模板未 prepare：请先调用 ImageMatcher.prepare(template) 或 TemplateMatcher.prepare(template)），stats.parameterError 同步记录
+  [PASS] connected.failure_released_buffer: 已释放源 buffer：抛 IllegalStateException（PixelBuffer 已释放），stats.parameterError 同步记录
+  [PASS] connected.failure_color_region_out_of_bounds: findColor region=(200,200,300,300) 完全越界：抛 IllegalArgumentException（region 完全超出图像范围: Rect(200, 200 - 300, 300) (96x72)），ColorSearchStats.parameterError 同步记录
+  [PASS] connected.failure_color_empty_region: findColor region=(30,30,30,40) 为空：抛 IllegalArgumentException（region 为空: Rect(30, 30 - 30, 40)），ColorSearchStats.parameterError 同步记录
+  [PASS] connected.cleanup_releases_buffer_and_frame: 收尾 invalidate：旧帧 Bitmap 已回收（recycledCount 0→1），T21 缓存清空；PixelBuffer 释放（releaseCount=1），findImage 抛 IllegalStateException（PixelBuffer 已释放）且 stats.parameterError 记录；pixelCache copy=1（每帧仅 1 次）/ reuse=5 / release=1，无泄漏
+  [connected] 20/20 PASS
+[screenshot] docs/evidence/app-T25-check-connected-result.png (599563 bytes)
+[screenshot] docs/evidence/app-T25-check-connected-status.png (667865 bytes)
+[PASS] 已连接真实帧完整链路：20/20 PASS —— 截图 1264x2800 gen=1 （53ms、主线程回调）；PixelBufferCache 首次 acquire 全量拷贝 1 次（71ms，copyCount=1），同 generation 重复 acquire 5 次 copyCount 不变（delta=0、reuse +5，平均 acquire 551.8ns）；目标 A 84,485 默认 NCC@0.90 命中 score=0.9999 (18.054ms)、目标 B 364,494 命中 score=0.9999 (2.780ms)，真实帧不存在模板 C 返回 null；findColor 容差 2 命中 A=0x7A1FA2 score=1.0000 (0.402ms)、B=0x1FA27A score=0.9961 (0.336ms)，findImage 与 findColor 源图绝对坐标完全一致；失败路径（未连接/未命中/region 越界/空 region/非法 threshold/未 prepare/已释放 buffer/找色越界与空 region）异常与 stats.parameterError 均可观测；收尾 invalidate 释放 buffer（releaseCount=1）并回收旧帧 Bitmap （recycledCount 0→1），无泄漏
+[settings] list item ScriptLite: (252, 1429, 805, 1505)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=true
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[settings] bound: }
+[PASS] 关闭 ScriptLite 无障碍服务后：服务状态 DISCONNECTED、T21 缓存为空
+[state 05-disconnected-after-cleanup] fullChain(done=True,pass=True,phase=disconnected,checks=9,failed=0) service(connected=False,status=DISCONNECTED) logs=60
+  [PASS] disconnected-after-cleanup.disconnected_screenshot_not_connected: 服务未连接时 ScreenshotCache.get 返回 Failure(NOT_CONNECTED)：无障碍服务未连接（未开启、已被系统解绑或服务已销毁）；elapsed=6ms，主线程回调，未崩溃
+  [PASS] disconnected-after-cleanup.failure_not_found_returns_null: 合成 96x72 源图（目标在 (34,22)）搜索 region=(0,0,30,72) 返回 null；hitCount=0, bestScore=null, parameterError=null, searchedPixels=2160
+  [PASS] disconnected-after-cleanup.failure_region_out_of_bounds: region=(200,200,300,300) 完全越界：抛 IllegalArgumentException（region 完全超出图像范围: Rect(200, 200 - 300, 300) (96x72)），stats.parameterError 同步记录，searchedRegion=null、searchedPixels=0、hitCount=0
+  [PASS] disconnected-after-cleanup.failure_empty_region: region=(30,30,30,40) 为空：抛 IllegalArgumentException（region 为空: Rect(30, 30 - 30, 40)），stats.parameterError 同步记录，searchedRegion=null、searchedPixels=0、hitCount=0
+  [PASS] disconnected-after-cleanup.failure_invalid_threshold: threshold=1.5 越界：抛 IllegalArgumentException（threshold 必须在 [0,1] 内: 1.5），stats.parameterError 同步记录
+  [PASS] disconnected-after-cleanup.failure_not_prepared: prepared=null：抛 IllegalArgumentException（模板未 prepare：请先调用 ImageMatcher.prepare(template) 或 TemplateMatcher.prepare(template)），stats.parameterError 同步记录
+  [PASS] disconnected-after-cleanup.failure_released_buffer: 已释放源 buffer：抛 IllegalStateException（PixelBuffer 已释放），stats.parameterError 同步记录
+  [PASS] disconnected-after-cleanup.failure_color_region_out_of_bounds: findColor region=(200,200,300,300) 完全越界：抛 IllegalArgumentException（region 完全超出图像范围: Rect(200, 200 - 300, 300) (96x72)），ColorSearchStats.parameterError 同步记录
+  [PASS] disconnected-after-cleanup.failure_color_empty_region: findColor region=(30,30,30,40) 为空：抛 IllegalArgumentException（region 为空: Rect(30, 30 - 30, 40)），ColorSearchStats.parameterError 同步记录
+  [disconnected-after-cleanup] 9/9 PASS
+[screenshot] docs/evidence/app-T25-check-disconnected-after-cleanup.png (721433 bytes)
+[PASS] 清理后再次运行未连接链路：仍返回 NOT_CONNECTED（不崩溃），全部失败路径 PASS
+[screenshot] docs/evidence/app-T25-home-after-cleanup.png (353425 bytes)
+final enabled_accessibility_services='' accessibility_enabled='0'
+[crash] logcat -b crash 无本应用 FATAL 记录；pid=30657
+[PASS] 设备状态恢复：产品无障碍服务关闭、enabled_accessibility_services 与 accessibility_enabled 恢复初始值；无崩溃
+RESULT: ALL PASS

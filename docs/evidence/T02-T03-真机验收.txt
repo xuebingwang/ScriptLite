@@ -1,0 +1,19 @@
+device: HONOR PPG-AN00 Android API 37
+build: app-debug.apk 8156059 bytes
+[PASS] T02 首次启动进入隐私说明页，展示权限用途/权限清单/无网络权限/同意与拒绝入口
+[screenshot] docs/evidence/T02-privacy-first-launch.png (446078 bytes)
+[PASS] T02 拒绝后退出应用，未写入同意标记；重新启动仍进入隐私页
+[PASS] T02 同意后进入主界面；T03 首页展示且底部导航“首页”选中
+[screenshot] docs/evidence/T03-home.png (329578 bytes)
+[PASS] T03 底部导航→脚本页（占位内容正确，Tab 选中态正确）
+[screenshot] docs/evidence/T03-scripts.png (127243 bytes)
+[PASS] T03 底部导航→模板页（占位内容正确，Tab 选中态正确）
+[screenshot] docs/evidence/T03-templates.png (128902 bytes)
+[PASS] T03 底部导航→关于页（版本/权限清单/无网络声明/隐私入口）
+[screenshot] docs/evidence/T03-about.png (390504 bytes)
+[PASS] T03 关于页可再次查看隐私说明（仅返回），返回后回到关于页
+[PASS] T03 非首页按系统返回键回到首页
+[PASS] T03 首页“打开脚本页/打开模板页”快捷入口可用，返回键回首页
+[PASS] T02 已同意后重启直接进入主界面，不再重复弹出隐私页
+[PASS] 测试期间无崩溃日志（logcat -b crash 无 com.scriptlite.app / FATAL）
+RESULT: ALL PASS

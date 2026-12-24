@@ -1,0 +1,85 @@
+== T10 AccessibilityService 真机验收 ==
+device: HONOR PPG-AN00 API 37
+t10 demo apk bytes: 2831933
+initial enabled_accessibility_services: 'com.scriptlite.spike.t10/com.scriptlite.a11y.ScriptAccessibilityService'
+[settings] list item ScriptLite T10 Demo: (252, 727, 805, 876)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=true
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[settings] bound: }
+[state 01-disconnected] status=DISCONNECTED connected=False connCount=0 events(total=0,accepted=0,filtered=0,suppressedLogs=0) lastPkg=None disconnect=None lastError=None shotErr=None actions=0 logs=0
+[PASS] 未开启服务：初始状态 DISCONNECTED / connected=false / connectionCount=0
+[state 02-not-connected-screenshot] status=DISCONNECTED connected=False connCount=0 events(total=0,accepted=0,filtered=0,suppressedLogs=0) lastPkg=None disconnect=None lastError=NOT_CONNECTED shotErr=NOT_CONNECTED actions=2 logs=3
+[PASS] 未连接截图：抛 AccessibilityNotConnectedException，lastError=NOT_CONNECTED，状态与日志均记录
+[state 03-synthetic-config] status=DISCONNECTED connected=False connCount=0 events(total=0,accepted=0,filtered=0,suppressedLogs=0) lastPkg=None disconnect=None lastError=NOT_CONNECTED shotErr=NOT_CONNECTED actions=4 logs=5
+[PASS] 配置缺失/不完整：serviceInfo=null 报 CONFIG_MISSING 语义告警；空配置报 5 项缺失（含 canTakeScreenshot/事件类型/节流）
+[screenshot] docs/evidence/T10-disconnected.png (378810 bytes)
+[screenshot] docs/evidence/T10-disconnected-status.png (495786 bytes)
+[settings] list item ScriptLite T10 Demo: (252, 753, 805, 902)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=false
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='com.scriptlite.spike.t10/com.scriptlite.a11y.ScriptAccessibilityService' accessibility_enabled='1'
+[settings] bound: Service[label=ScriptLite T10 Demo, feedbackType[FEEDBACK_GENERIC], capabilities=161, eventTypes=[TYPE_WINDOW_STATE_CHANGED, TYPE_WINDOW_CONTENT_CHANGED], notificationTimeout=100, requestA11yBtn=false]}
+[state 04-connected] status=CONNECTED connected=True connCount=1 events(total=5,accepted=5,filtered=0,suppressedLogs=3) lastPkg=com.scriptlite.spike.t10 disconnect=None lastError=None shotErr=NOT_CONNECTED actions=4 logs=9
+[PASS] 开启服务：CONNECTED；配置校验 eventTypes=0x820 / capabilities=0xa1(含 canTakeScreenshot) / notificationTimeout=100ms；告警为空
+[PASS] 服务日志（内存日志缓冲，设备 logcat 被 HONOR HKS 占用时仍可取证）：onCreate + connected 配置摘要
+[screenshot] docs/evidence/T10-connected.png (378810 bytes)
+[screenshot] docs/evidence/T10-connected-status.png (501986 bytes)
+[state 05-connected-screenshot] status=CONNECTED connected=True connCount=1 events(total=19,accepted=19,filtered=0,suppressedLogs=13) lastPkg=com.scriptlite.spike.t10 disconnect=None lastError=None shotErr=None actions=6 logs=16
+[PASS] 已连接截图：成功（1264x2800），lastError 清空，日志记录 screenshot success
+[screenshot] docs/evidence/T10-screenshot-success.png (378810 bytes)
+[state 06-events-default] status=CONNECTED connected=True connCount=1 events(total=27,accepted=27,filtered=0,suppressedLogs=19) lastPkg=com.scriptlite.spike.t10 disconnect=None lastError=None shotErr=None actions=6 logs=18
+[PASS] 默认事件策略(不按包名过滤)：accepted 19→27，total=accepted+filtered；1s 日志节流抑制 19 条日志但事件计数完整（未丢弃事件）
+[state 07-filter-own] status=CONNECTED connected=True connCount=1 events(total=30,accepted=30,filtered=0,suppressedLogs=21) lastPkg=com.scriptlite.spike.t10 disconnect=None lastError=None shotErr=None actions=7 logs=21
+[state 08-filter-after-home] status=CONNECTED connected=True connCount=1 events(total=38,accepted=32,filtered=6,suppressedLogs=21) lastPkg=com.scriptlite.spike.t10 disconnect=None lastError=None shotErr=None actions=7 logs=23
+[PASS] 包名白名单(仅 com.scriptlite.spike.t10)：HOME 触发其他应用事件被过滤，filtered 0→6，filtered 事件不计入 accepted、仍计入 total
+[screenshot] docs/evidence/T10-filtered.png (378868 bytes)
+[state 09-policy-all] status=CONNECTED connected=True connCount=1 events(total=44,accepted=38,filtered=6,suppressedLogs=25) lastPkg=com.scriptlite.spike.t10 disconnect=None lastError=None shotErr=None actions=8 logs=27
+[state 10-after-home-all] status=CONNECTED connected=True connCount=1 events(total=52,accepted=46,filtered=6,suppressedLogs=31) lastPkg=com.scriptlite.spike.t10 disconnect=None lastError=None shotErr=None actions=8 logs=29
+[PASS] 恢复默认策略(ALL)：HOME 期间其他应用事件重新被接受（accepted 38→46，filtered 保持 6），日志出现其他包名事件（如 com.hihonor.android.launcher）
+[state 11-before-system-unbind] status=CONNECTED connected=True connCount=1 events(total=54,accepted=48,filtered=6,suppressedLogs=32) lastPkg=com.scriptlite.spike.t10 disconnect=None lastError=None shotErr=None actions=8 logs=30
+[state 12-after-system-rebind] status=CONNECTED connected=True connCount=2 events(total=56,accepted=50,filtered=6,suppressedLogs=33) lastPkg=com.scriptlite.spike.t10 disconnect=UNBOUND lastError=None shotErr=None actions=8 logs=35
+[state 13-after-rebind-screenshot] status=CONNECTED connected=True connCount=2 events(total=60,accepted=54,filtered=6,suppressedLogs=35) lastPkg=com.scriptlite.spike.t10 disconnect=UNBOUND lastError=None shotErr=None actions=10 logs=40
+[PASS] 系统解绑 + 自动重连：onUnbind(UNBOUND) 记录 lastDisconnect，随后自动 onServiceConnected，connectionCount 1→2，状态恢复 CONNECTED，重连后截图成功
+[screenshot] docs/evidence/T10-system-rebind.png (378910 bytes)
+[settings] list item ScriptLite T10 Demo: (252, 730, 805, 879)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=true
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[settings] bound: }
+[state 14-user-disabled] status=DISCONNECTED connected=False connCount=6 events(total=170,accepted=164,filtered=6,suppressedLogs=137) lastPkg=com.android.settings disconnect=UNBOUND lastError=None shotErr=None actions=10 logs=66
+[PASS] 用户关闭无障碍：onUnbind 记录 lastDisconnect=UNBOUND，状态 DISCONNECTED
+[state 15-user-disabled-stable] status=DISCONNECTED connected=False connCount=6 events(total=170,accepted=164,filtered=6,suppressedLogs=137) lastPkg=com.android.settings disconnect=UNBOUND lastError=None shotErr=None actions=10 logs=66
+[PASS] 用户关闭后保持断开 3 秒：无自动重连（connectionCount 与断开时间稳定），与系统解绑自动重绑区分
+[state 16-disabled-screenshot] status=DISCONNECTED connected=False connCount=6 events(total=170,accepted=164,filtered=6,suppressedLogs=137) lastPkg=com.android.settings disconnect=UNBOUND lastError=NOT_CONNECTED shotErr=NOT_CONNECTED actions=12 logs=69
+[PASS] 关闭服务后截图：抛 AccessibilityNotConnectedException，lastError=NOT_CONNECTED，lastDisconnect=UNBOUND 保留
+[screenshot] docs/evidence/T10-disabled.png (378106 bytes)
+[settings] list item ScriptLite T10 Demo: (252, 741, 805, 890)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=false
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='com.scriptlite.spike.t10/com.scriptlite.a11y.ScriptAccessibilityService' accessibility_enabled='1'
+[settings] bound: Service[label=ScriptLite T10 Demo, feedbackType[FEEDBACK_GENERIC], capabilities=161, eventTypes=[TYPE_WINDOW_STATE_CHANGED, TYPE_WINDOW_CONTENT_CHANGED], notificationTimeout=100, requestA11yBtn=false]}
+[state 17-reconnected] status=CONNECTED connected=True connCount=7 events(total=175,accepted=169,filtered=6,suppressedLogs=140) lastPkg=com.scriptlite.spike.t10 disconnect=UNBOUND lastError=None shotErr=NOT_CONNECTED actions=12 logs=73
+[state 18-reconnected-screenshot] status=CONNECTED connected=True connCount=7 events(total=178,accepted=172,filtered=6,suppressedLogs=141) lastPkg=com.scriptlite.spike.t10 disconnect=UNBOUND lastError=None shotErr=None actions=14 logs=78
+[PASS] 重新开启服务：CONNECTED，connectionCount 6→7（重连成功），配置校验通过，lastError 清空，保留 lastDisconnect=UNBOUND；截图恢复成功
+[screenshot] docs/evidence/T10-reconnected.png (377409 bytes)
+[screenshot] docs/evidence/T10-reconnected-status.png (615835 bytes)
+[settings] list item ScriptLite T10 Demo: (252, 774, 805, 923)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=true
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[settings] bound: }
+[PASS] 清理：关闭 T10 Demo 无障碍服务，enabled_accessibility_services 恢复为空
+[settings] list item ScriptLite: (252, 1654, 805, 1730)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=false
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='com.scriptlite.app/com.scriptlite.a11y.ScriptAccessibilityService' accessibility_enabled='1'
+[settings] bound: Service[label=ScriptLite, feedbackType[FEEDBACK_GENERIC], capabilities=161, eventTypes=[TYPE_WINDOW_STATE_CHANGED, TYPE_WINDOW_CONTENT_CHANGED], notificationTimeout=100, requestA11yBtn=false]}
+[PASS] 产品 app 服务：设置页开启后系统绑定成功，capabilities=161 / 事件类型与 100ms 节流符合正式配置；主界面正常运行
+[settings] list item ScriptLite: (252, 1649, 805, 1725)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=true
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[settings] bound: }
+[PASS] 清理：关闭产品 app 无障碍服务，最终 enabled_accessibility_services 为空、accessibility_enabled=0（已恢复设备原设置）
+RESULT: ALL PASS

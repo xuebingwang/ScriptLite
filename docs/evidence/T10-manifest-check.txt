@@ -1,0 +1,137 @@
+T10 Manifest / 权限 / 服务配置核对证据
+生成时间: 2026-12-21 16:33:49 +0800
+构建命令: JAVA_HOME=/home/laoban/Downloads/jdk21 ./gradlew assembleDebug
+构建结果: BUILD SUCCESSFUL in 21s
+aapt2: Android Asset Packaging Tool (aapt) 2.19-10229193
+
+==================== app APK badging ====================
+package: name='com.scriptlite.app' versionCode='1' versionName='0.1.0-spike' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'
+sdkVersion:'30'
+targetSdkVersion:'34'
+uses-permission: name='android.permission.SYSTEM_ALERT_WINDOW'
+uses-permission 计数: 1
+
+---- app APK: AccessibilityService 声明（aapt2 dump xmltree AndroidManifest.xml）----
+33:          E: service (line=40)
+34-            A: http://schemas.android.com/apk/res/android:name(0x01010003)="com.scriptlite.a11y.ScriptAccessibilityService" (Raw: "com.scriptlite.a11y.ScriptAccessibilityService")
+35-            A: http://schemas.android.com/apk/res/android:permission(0x01010006)="android.permission.BIND_ACCESSIBILITY_SERVICE" (Raw: "android.permission.BIND_ACCESSIBILITY_SERVICE")
+36-            A: http://schemas.android.com/apk/res/android:exported(0x01010010)=false
+37-              E: intent-filter (line=44)
+39-                    A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.accessibilityservice.AccessibilityService" (Raw: "android.accessibilityservice.AccessibilityService")
+40-              E: meta-data (line=48)
+41-                A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.accessibilityservice" (Raw: "android.accessibilityservice")
+42-                A: http://schemas.android.com/apk/res/android:resource(0x01010025)=@0x7f040000
+
+---- app APK: 编译后的 accessibility_service_config.xml ----
+  E: accessibility-service (line=18)
+    A: http://schemas.android.com/apk/res/android:description(0x01010020)=@0x7f020000
+    A: http://schemas.android.com/apk/res/android:accessibilityEventTypes(0x01010380)=0x00000820
+    A: http://schemas.android.com/apk/res/android:accessibilityFeedbackType(0x01010382)=0x00000010
+    A: http://schemas.android.com/apk/res/android:notificationTimeout(0x01010383)=100
+    A: http://schemas.android.com/apk/res/android:canRetrieveWindowContent(0x01010385)=true
+    A: http://schemas.android.com/apk/res/android:canPerformGestures(0x0101050d)=true
+    A: http://schemas.android.com/apk/res/android:canTakeScreenshot(0x0101060f)=true
+
+---- app merged manifest: INTERNET 检查 ----
+merged manifest: app/build/intermediates/merged_manifests/debug/processDebugManifest/AndroidManifest.xml
+（无 INTERNET 权限）
+---- app merged manifest: uses-permission / service 摘要 ----
+12:        T02 权限清单：仅声明悬浮窗权限；无障碍服务通过 BIND_ACCESSIBILITY_SERVICE 由系统绑定，
+13:        不需要 uses-permission；明确不声明 INTERNET（应用无联网能力）。
+15:    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+26:            android:exported="true" >
+37:            android:exported="false" />
+40:        <service
+41:            android:name="com.scriptlite.a11y.ScriptAccessibilityService"
+42:            android:exported="false"
+43:            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" >
+45:                <action android:name="android.accessibilityservice.AccessibilityService" />
+49:                android:name="android.accessibilityservice"
+50:                android:resource="@xml/accessibility_service_config" />
+
+==================== spikes:t10-demo APK badging ====================
+package: name='com.scriptlite.spike.t10' versionCode='1' versionName='1.0' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'
+sdkVersion:'30'
+targetSdkVersion:'34'
+uses-permission 计数: 0
+
+---- spikes:t10-demo APK: AccessibilityService 声明（aapt2 dump xmltree AndroidManifest.xml）----
+29:          E: service (line=31)
+30-            A: http://schemas.android.com/apk/res/android:name(0x01010003)="com.scriptlite.a11y.ScriptAccessibilityService" (Raw: "com.scriptlite.a11y.ScriptAccessibilityService")
+31-            A: http://schemas.android.com/apk/res/android:permission(0x01010006)="android.permission.BIND_ACCESSIBILITY_SERVICE" (Raw: "android.permission.BIND_ACCESSIBILITY_SERVICE")
+32-            A: http://schemas.android.com/apk/res/android:exported(0x01010010)=false
+33-              E: intent-filter (line=35)
+35-                    A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.accessibilityservice.AccessibilityService" (Raw: "android.accessibilityservice.AccessibilityService")
+36-              E: meta-data (line=39)
+37-                A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.accessibilityservice" (Raw: "android.accessibilityservice")
+38-                A: http://schemas.android.com/apk/res/android:resource(0x01010025)=@0x7f020000
+
+---- spikes:t10-demo APK: 编译后的 accessibility_service_config.xml ----
+  E: accessibility-service (line=18)
+    A: http://schemas.android.com/apk/res/android:description(0x01010020)=@0x7f010000
+    A: http://schemas.android.com/apk/res/android:accessibilityEventTypes(0x01010380)=0x00000820
+    A: http://schemas.android.com/apk/res/android:accessibilityFeedbackType(0x01010382)=0x00000010
+    A: http://schemas.android.com/apk/res/android:notificationTimeout(0x01010383)=100
+    A: http://schemas.android.com/apk/res/android:canRetrieveWindowContent(0x01010385)=true
+    A: http://schemas.android.com/apk/res/android:canPerformGestures(0x0101050d)=true
+    A: http://schemas.android.com/apk/res/android:canTakeScreenshot(0x0101060f)=true
+
+---- spikes:t10-demo merged manifest: INTERNET 检查 ----
+merged manifest: spikes/t10-demo/build/intermediates/merged_manifests/debug/processDebugManifest/AndroidManifest.xml
+（无 INTERNET 权限）
+---- spikes:t10-demo merged manifest: uses-permission / service 摘要 ----
+11:    <!-- T10 验收 demo：不声明 INTERNET，也不申请任何 uses-permission。 -->
+21:            android:exported="true"
+30:        <!-- 与产品 app 相同的正式服务声明：BIND_ACCESSIBILITY_SERVICE 保护、exported=false、meta-data 指向配置。 -->
+31:        <service
+32:            android:name="com.scriptlite.a11y.ScriptAccessibilityService"
+33:            android:exported="false"
+34:            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" >
+36:                <action android:name="android.accessibilityservice.AccessibilityService" />
+40:                android:name="android.accessibilityservice"
+41:                android:resource="@xml/accessibility_service_config" />
+
+==================== spikes:e2e-demo APK badging ====================
+package: name='com.scriptlite.spike.e2e' versionCode='1' versionName='1.0' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'
+sdkVersion:'30'
+targetSdkVersion:'34'
+uses-permission 计数: 0
+
+---- spikes:e2e-demo APK: AccessibilityService 声明（aapt2 dump xmltree AndroidManifest.xml）----
+29:          E: service (line=30)
+30-            A: http://schemas.android.com/apk/res/android:name(0x01010003)="com.scriptlite.a11y.ScriptAccessibilityService" (Raw: "com.scriptlite.a11y.ScriptAccessibilityService")
+31-            A: http://schemas.android.com/apk/res/android:permission(0x01010006)="android.permission.BIND_ACCESSIBILITY_SERVICE" (Raw: "android.permission.BIND_ACCESSIBILITY_SERVICE")
+32-            A: http://schemas.android.com/apk/res/android:exported(0x01010010)=false
+33-              E: intent-filter (line=34)
+35-                    A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.accessibilityservice.AccessibilityService" (Raw: "android.accessibilityservice.AccessibilityService")
+36-              E: meta-data (line=38)
+37-                A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.accessibilityservice" (Raw: "android.accessibilityservice")
+38-                A: http://schemas.android.com/apk/res/android:resource(0x01010025)=@0x7f020000
+
+---- spikes:e2e-demo APK: 编译后的 accessibility_service_config.xml ----
+  E: accessibility-service (line=18)
+    A: http://schemas.android.com/apk/res/android:description(0x01010020)=@0x7f010000
+    A: http://schemas.android.com/apk/res/android:accessibilityEventTypes(0x01010380)=0x00000820
+    A: http://schemas.android.com/apk/res/android:accessibilityFeedbackType(0x01010382)=0x00000010
+    A: http://schemas.android.com/apk/res/android:notificationTimeout(0x01010383)=100
+    A: http://schemas.android.com/apk/res/android:canRetrieveWindowContent(0x01010385)=true
+    A: http://schemas.android.com/apk/res/android:canPerformGestures(0x0101050d)=true
+    A: http://schemas.android.com/apk/res/android:canTakeScreenshot(0x0101060f)=true
+
+---- spikes:e2e-demo merged manifest: INTERNET 检查 ----
+merged manifest: spikes/e2e-demo/build/intermediates/merged_manifests/debug/processDebugManifest/AndroidManifest.xml
+（无 INTERNET 权限）
+---- spikes:e2e-demo merged manifest: uses-permission / service 摘要 ----
+21:            android:exported="true"
+30:        <service
+31:            android:name="com.scriptlite.a11y.ScriptAccessibilityService"
+32:            android:exported="false"
+33:            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" >
+35:                <action android:name="android.accessibilityservice.AccessibilityService" />
+39:                android:name="android.accessibilityservice"
+40:                android:resource="@xml/accessibility_service_config" />
+
+==================== 结论 ====================
+- 产品 app APK 仅声明 SYSTEM_ALERT_WINDOW；无 INTERNET；无障碍服务 exported=false、受 BIND_ACCESSIBILITY_SERVICE 保护、meta-data 指向 @xml/accessibility_service_config。
+- 编译后的服务配置: eventTypes=0x820（typeWindowStateChanged=0x20 | typeWindowContentChanged=0x800）；feedbackGeneric=0x10；notificationTimeout=100；canRetrieveWindowContent/canPerformGestures/canTakeScreenshot 均为 true；description 指向 core-a11y 字符串资源。
+- 验证 demo（t10-demo）与 E2E demo 均未声明任何 uses-permission（含无 INTERNET）。

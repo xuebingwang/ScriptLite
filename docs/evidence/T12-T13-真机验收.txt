@@ -1,0 +1,36 @@
+== Spike B：T12 节点树读取 + T13 手势执行 真机验收 ==
+device: HONOR PPG-AN00 API 37
+initial enabled_accessibility_services: 'com.scriptlite.spike.t12/com.scriptlite.a11y.ScriptAccessibilityService'
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[state 01-read-not-connected] status=DISCONNECTED connected=False nodeRead(ok=False,err=NOT_CONNECTED,stats={'nodeCount': 0, 'maxDepthReached': 0, 'truncated': False, 'elapsedMs': 0.57, 'maxDepth': 32, 'maxNodes': 1000}) gestures=0 counters={'click': 0, 'swipe': 0, 'lastSwipeDeltaX': 0, 'lastSwipeDeltaY': 0, 'longPress': 0}
+[PASS] T12 未连接节点读取：Failure NOT_CONNECTED（stats.nodeCount=0），lastError 记录，未崩溃
+[state 02-gesture-not-connected] status=DISCONNECTED connected=False nodeRead(ok=False,err=NOT_CONNECTED,stats={'nodeCount': 0, 'maxDepthReached': 0, 'truncated': False, 'elapsedMs': 0.57, 'maxDepth': 32, 'maxNodes': 1000}) gestures=1 counters={'click': 0, 'swipe': 0, 'lastSwipeDeltaX': 0, 'lastSwipeDeltaY': 0, 'longPress': 0}
+[PASS] T13 未连接手势：Failure NOT_CONNECTED（主线程回调），gesture 统计与 lastError 记录，未崩溃
+[state 03-gesture-invalid-args] status=DISCONNECTED connected=False nodeRead(ok=False,err=NOT_CONNECTED,stats={'nodeCount': 0, 'maxDepthReached': 0, 'truncated': False, 'elapsedMs': 0.57, 'maxDepth': 32, 'maxNodes': 1000}) gestures=2 counters={'click': 0, 'swipe': 0, 'lastSwipeDeltaX': 0, 'lastSwipeDeltaY': 0, 'longPress': 0}
+[PASS] T13 非法参数：NaN 坐标 / duration=0 / timeout=0 / duration<0 均抛 IllegalArgumentException
+[state 04-invalid-limits] status=DISCONNECTED connected=False nodeRead(ok=False,err=NOT_CONNECTED,stats={'nodeCount': 0, 'maxDepthReached': 0, 'truncated': False, 'elapsedMs': 0.57, 'maxDepth': 32, 'maxNodes': 1000}) gestures=2 counters={'click': 0, 'swipe': 0, 'lastSwipeDeltaX': 0, 'lastSwipeDeltaY': 0, 'longPress': 0}
+[PASS] T12 非法限制：maxDepth<0 / maxNodes=0 均抛 IllegalArgumentException
+[screenshot] docs/evidence/T12-T13-disconnected.png (256757 bytes)
+[settings] enabled_accessibility_services='com.scriptlite.spike.t12/com.scriptlite.a11y.ScriptAccessibilityService' accessibility_enabled='1'
+[state 05-connected] status=CONNECTED connected=True nodeRead(ok=False,err=NOT_CONNECTED,stats={'nodeCount': 0, 'maxDepthReached': 0, 'truncated': False, 'elapsedMs': 0.57, 'maxDepth': 32, 'maxNodes': 1000}) gestures=2 counters={'click': 0, 'swipe': 0, 'lastSwipeDeltaX': 0, 'lastSwipeDeltaY': 0, 'longPress': 0}
+[PASS] 开启 T12 Demo 服务：CONNECTED，配置校验通过（读取窗口内容 + 手势能力）
+[screenshot] docs/evidence/T12-T13-connected.png (252581 bytes)
+[state 06-read-tree] status=CONNECTED connected=True nodeRead(ok=True,err=None,stats={'nodeCount': 10, 'maxDepthReached': 3, 'truncated': False, 'elapsedMs': 8.84, 'maxDepth': 32, 'maxNodes': 1000}) gestures=2 counters={'click': 0, 'swipe': 0, 'lastSwipeDeltaX': 0, 'lastSwipeDeltaY': 0, 'longPress': 0}
+[PASS] T12 节点树读取：ok=true，共 10 个节点（maxDepthReached=3，8.84ms）；text/id/desc/className/packageName/bounds/clickable/enabled/visibleToUser 字段正确，3 层嵌套叶子 depth=3，包名=com.scriptlite.spike.t12
+[state 07-read-limits] status=CONNECTED connected=True nodeRead(ok=True,err=None,stats={'nodeCount': 10, 'maxDepthReached': 3, 'truncated': False, 'elapsedMs': 8.84, 'maxDepth': 32, 'maxNodes': 1000}) gestures=2 counters={'click': 0, 'swipe': 0, 'lastSwipeDeltaX': 0, 'lastSwipeDeltaY': 0, 'longPress': 0}
+[PASS] T12 深度/数量限制：maxDepth=1 截断（maxDepthReached=1，nodeCount=8，truncated=true）；maxNodes=3 截断（nodeCount=3，truncated=true）
+[state 08-gesture-click] status=CONNECTED connected=True nodeRead(ok=True,err=None,stats={'nodeCount': 10, 'maxDepthReached': 3, 'truncated': False, 'elapsedMs': 8.84, 'maxDepth': 32, 'maxNodes': 1000}) gestures=3 counters={'click': 1, 'swipe': 0, 'lastSwipeDeltaX': 0, 'lastSwipeDeltaY': 0, 'longPress': 0}
+[PASS] T13 click：真实 dispatchGesture 成功（23ms，主线程回调），点击目标计数 0→1
+[screenshot] docs/evidence/T12-T13-gesture-click.png (248101 bytes)
+[state 09-gesture-swipe] status=CONNECTED connected=True nodeRead(ok=True,err=None,stats={'nodeCount': 10, 'maxDepthReached': 3, 'truncated': False, 'elapsedMs': 8.84, 'maxDepth': 32, 'maxNodes': 1000}) gestures=4 counters={'click': 1, 'swipe': 1, 'lastSwipeDeltaX': 708, 'lastSwipeDeltaY': 0, 'longPress': 0}
+[PASS] T13 swipe：真实滑动成功（270ms，主线程回调），滑动目标收到 dx=708px（次数 0→1）
+[state 10-gesture-long-press] status=CONNECTED connected=True nodeRead(ok=True,err=None,stats={'nodeCount': 10, 'maxDepthReached': 3, 'truncated': False, 'elapsedMs': 8.84, 'maxDepth': 32, 'maxNodes': 1000}) gestures=5 counters={'click': 1, 'swipe': 1, 'lastSwipeDeltaX': 708, 'lastSwipeDeltaY': 0, 'longPress': 1}
+[PASS] T13 longPress：真实长按成功（720ms，主线程回调），长按目标计数 0→1
+[state 11-gesture-cancel] status=CONNECTED connected=True nodeRead(ok=True,err=None,stats={'nodeCount': 10, 'maxDepthReached': 3, 'truncated': False, 'elapsedMs': 8.84, 'maxDepth': 32, 'maxNodes': 1000}) gestures=6 counters={'click': 1, 'swipe': 1, 'lastSwipeDeltaX': 708, 'lastSwipeDeltaY': 0, 'longPress': 2}
+[PASS] T13 取消：GestureRequest.cancel() 回调 GESTURE_CANCELLED（cancelled=true，主线程回调），统计记录
+[state 12-gesture-timeout] status=CONNECTED connected=True nodeRead(ok=True,err=None,stats={'nodeCount': 10, 'maxDepthReached': 3, 'truncated': False, 'elapsedMs': 8.84, 'maxDepth': 32, 'maxNodes': 1000}) gestures=7 counters={'click': 2, 'swipe': 1, 'lastSwipeDeltaX': 708, 'lastSwipeDeltaY': 0, 'longPress': 2}
+[PASS] T13 超时：timeoutMs=1ms 未收到系统回调前触发 GESTURE_TIMEOUT（timedOut=true，主线程回调），统计记录
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[state 13-cleanup] status=DISCONNECTED connected=False nodeRead(ok=True,err=None,stats={'nodeCount': 10, 'maxDepthReached': 3, 'truncated': False, 'elapsedMs': 8.84, 'maxDepth': 32, 'maxNodes': 1000}) gestures=7 counters={'click': 2, 'swipe': 1, 'lastSwipeDeltaX': 708, 'lastSwipeDeltaY': 0, 'longPress': 2}
+[PASS] 清理：关闭 T12 Demo 服务，enabled_accessibility_services 为空、accessibility_enabled=0，设备恢复初始状态
+RESULT: ALL PASS

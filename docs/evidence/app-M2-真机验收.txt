@@ -1,0 +1,33 @@
+== :app M2 真机验收（脚本页/模板页真实列表骨架）==
+device: PPG-AN00 API 37
+wm size: Physical size: 1264x2800
+apk: app/build/outputs/apk/debug/app-debug.apk bytes=9431371 sha256=d343d3d622beca4e509fa7a8bc2659e1579232759f7e57752e621373787b3349
+[PASS] Manifest/版本核对通过：versionName=0.2.0-alpha、仅 SYSTEM_ALERT_WINDOW、无 INTERNET、详情页 exported=false
+[install] adb install -r app/build/outputs/apk/debug/app-debug.apk
+Performing Streamed Install
+Success
+[screenshot] docs/evidence/app-M2-privacy.png (445867 bytes)
+[PASS] 首次启动隐私门禁：显示隐私说明与权限清单，未同意前不进入主界面
+[screenshot] docs/evidence/app-M2-home.png (375735 bytes)
+[PASS] 同意隐私说明后进入主界面：底部四页导航保留（首页/脚本/模板/关于）
+[screenshot] docs/evidence/app-M2-scripts-empty.png (182398 bytes)
+[PASS] 脚本页空态：本地目录扫描为 0 时展示空态提示与刷新入口
+[seed] 已注入本地脚本 hello.js/broken.js/notes.dat 与模板 demo.png/readme.md
+[screenshot] docs/evidence/app-M2-scripts-list.png (182647 bytes)
+[PASS] 脚本页列表：扫描出 hello.js/broken.js（2 个），非脚本扩展名 notes.dat 被过滤
+[screenshot] docs/evidence/app-M2-script-detail.png (140221 bytes)
+[screenshot] docs/evidence/app-M2-script-detail-run.png (153695 bytes)
+[PASS] 脚本详情/执行：hello.js 执行完成，log 输出 “hello 2”
+[screenshot] docs/evidence/app-M2-script-error.png (188896 bytes)
+[PASS] 脚本执行异常分类：语法错误脚本返回 ScriptEvaluationException（类型化异常）
+[screenshot] docs/evidence/app-M2-templates-empty.png (197660 bytes)
+[PASS] 模板页空态：本地目录扫描为 0 时展示空态提示与刷新入口
+[screenshot] docs/evidence/app-M2-templates-list.png (178459 bytes)
+[PASS] 模板页列表：扫描出 demo.png（1264×2800），非图片扩展名 readme.md 被过滤
+[screenshot] docs/evidence/app-M2-template-detail.png (308363 bytes)
+[PASS] 模板详情：图片预览解码成功并展示尺寸 1264 × 2800，提供裁剪入口（T29）
+[screenshot] docs/evidence/app-M2-home-final.png (376506 bytes)
+[PASS] 清理注入的本地文件后，脚本页/模板页恢复空态
+[PASS] 已安装 APK 版本号为 0.2.0-alpha
+[crash] logcat -b crash 无本应用 FATAL 记录
+RESULT: ALL PASS
