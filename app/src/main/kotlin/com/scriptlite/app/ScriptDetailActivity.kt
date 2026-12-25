@@ -104,15 +104,30 @@ class ScriptDetailActivity : Activity() {
             },
         )
 
-        statusText = bodyText("状态：尚未执行", secondary = true)
+        statusText = bodyText("状态：尚未执行", secondary = true).apply {
+            id = R.id.script_detail_status
+            contentDescription = "脚本执行状态"
+        }
         page.addView(statusText)
 
-        logText = bodyText("日志：-", secondary = true).apply { typeface = Typeface.MONOSPACE }
+        logText = bodyText("日志：-", secondary = true).apply {
+            id = R.id.script_detail_log
+            contentDescription = "脚本执行日志"
+            typeface = Typeface.MONOSPACE
+        }
         page.addView(logText)
 
-        runButton = horizontalButton("执行脚本", primary = true) { runScript(file) }
+        runButton = horizontalButton("执行脚本", primary = true) { runScript(file) }.apply {
+            id = R.id.script_detail_run
+            contentDescription = "执行脚本按钮"
+        }
         page.addView(runButton)
-        page.addView(horizontalButton("返回", primary = false) { finish() })
+        page.addView(
+            horizontalButton("返回", primary = false) { finish() }.apply {
+                id = R.id.script_detail_back
+                contentDescription = "返回按钮"
+            },
+        )
 
         setContentView(
             ScrollView(this).apply {

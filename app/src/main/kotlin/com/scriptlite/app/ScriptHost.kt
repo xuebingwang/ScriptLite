@@ -4,12 +4,13 @@ import android.content.Context
 import android.graphics.BitmapFactory
 import android.graphics.Rect
 import com.scriptlite.a11y.AccessibilityGestureExecutor
-import com.scriptlite.a11y.AccessibilityNodeReader
+import com.scriptlite.a11y.AccessibilityNodeSelector
 import com.scriptlite.a11y.AccessibilityNodeSnapshot
 import com.scriptlite.a11y.GestureOutcome
 import com.scriptlite.a11y.GestureRequest
+import com.scriptlite.a11y.NodeFindResult
+import com.scriptlite.a11y.NodeHandleResolution
 import com.scriptlite.a11y.NodeReadLimits
-import com.scriptlite.a11y.NodeReadResult
 import com.scriptlite.a11y.ScreenshotCache
 import com.scriptlite.a11y.ScreenshotCacheResult
 import com.scriptlite.a11y.ScriptAccessibilityService
@@ -92,6 +93,25 @@ class ScriptHost(
                 if (obj && obj.__err) { throw new Error(obj.__err); }
                 return obj;
             }
+            function __slWrapNode(node) {
+                if (node === null || node === undefined || typeof node !== "object") { return node; }
+                if (node.handleId !== undefined && node.handleId !== null) {
+                    node.refresh = function() {
+                        return __slWrapNode(__slDecode(__sl_resolveNode(node.handleId)));
+                    };
+                    node.isStale = function() { return __sl_isNodeStale(node.handleId); };
+                }
+                return node;
+            }
+            function __slDecodeNodes(raw) {
+                var result = __slDecode(raw);
+                if (result && result.nodes) {
+                    for (var i = 0; i < result.nodes.length; i++) {
+                        result.nodes[i] = __slWrapNode(result.nodes[i]);
+                    }
+                }
+                return result;
+            }
             function log() { return __sl_log.apply(null, arguments); }
             function isConnected() { return __sl_isConnected(); }
             function screenSize() { return __slDecode(__sl_screenSize()); }
@@ -99,7 +119,12 @@ class ScriptHost(
             function findImage(templateName, region, options) { return __slDecode(__sl_findImage(templateName, region, options)); }
             function findColor(color, region, options) { return __slDecode(__sl_findColor(color, region, options)); }
             function findMultiColor(firstColor, offsets, region, options) { return __slDecode(__sl_findMultiColor(firstColor, offsets, region, options)); }
-            function findNodes(selector) { return __slDecode(__sl_findNodes(selector)); }
+            function findNodes(selector) { return __slDecodeNodes(__sl_findNodes(selector)); }
+            function __slHandleId(handle) {
+                return (handle && typeof handle === "object") ? handle.handleId : handle;
+            }
+            function refreshNode(handle) { return __slWrapNode(__slDecode(__sl_resolveNode(__slHandleId(handle)))); }
+            function isNodeStale(handle) { return __sl_isNodeStale(__slHandleId(handle)); }
             function findImageJson(templateName, region, options) {
                 var raw = __sl_findImageJson(templateName, region, options);
                 if (raw === null || raw === undefined) { return null; }
@@ -119,17 +144,19 @@ class ScriptHost(
     @Volatile
     private var buffer: PixelBuffer? = null
 
-    /** 脚本执行前取一帧截图并复制为 [PixelBuffer]；返回 `null` 表示成功，否则为错误文本。 */
+    /** 脚本执行前清理上一轮节点句柄，取一帧截图并复制为 [PixelBuffer]；返回 `null` 表示成功，否则为错误文本。 */
     suspend fun begin(): String? = withContext(Dispatchers.Default) {
+        runCatching { AccessibilityNodeSelector.clearHandles() }
         captureBlocking()[ERR_KEY] as? String
     }
 
-    /** 脚本执行后释放像素缓存、模板缓存与截图缓存。 */
+    /** 脚本执行后释放像素缓存、模板缓存、截图缓存与全部节点句柄。 */
     fun end() {
         buffer = null
         templates.clear()
         runCatching { pixelCache.invalidate() }
         runCatching { ScreenshotCache.invalidate("script_finished") }
+        runCatching { AccessibilityNodeSelector.clearHandles() }
     }
 
     /** 注册宿主绑定（必须在 evaluate 之前调用）。 */
@@ -222,6 +249,10 @@ class ScriptHost(
         }
 
         engine.defineFunction("__sl_findNodes") { args -> encode(findNodes(asMap(args.getOrNull(0)))) }
+
+        engine.defineFunction("__sl_resolveNode") { args -> encode(resolveNode(args.getOrNull(0))) }
+
+        engine.defineFunction("__sl_isNodeStale") { args -> isNodeStale(args.getOrNull(0)) }
     }
 
     // ------------------------------------------------------------------
@@ -514,34 +545,43 @@ class ScriptHost(
         }
     }
 
+    /**
+     * T30 正式节点选择器入口：解析/校验选择器并委托 `core-a11y` [AccessibilityNodeSelector] 查找，
+     * 返回带稳定 `handleId` 与定位路径的节点对象列表。
+     *
+     * 失败路径（均通过错误信封抛出并在 core-a11y 记录 lastError/日志）：
+     * - 未连接 -> `NOT_CONNECTED`（先于选择器校验，保持既有失败语义）；
+     * - 选择器为空 -> `EMPTY_SELECTOR`；
+     * - 字段非法 -> `INVALID_SELECTOR`；
+     * - 未匹配 -> `NODE_NOT_FOUND`。
+     */
     private fun findNodes(selector: Map<*, *>?): Map<String, Any?> {
         if (!ScriptAccessibilityService.isConnected) {
             return err("NOT_CONNECTED", "无障碍服务未连接，无法读取节点")
         }
-        val limits = NodeReadLimits(
-            maxDepth = (selector?.get("maxDepth")?.let { asLong(it) }?.toInt()) ?: NodeReadLimits.DEFAULT_MAX_DEPTH,
-            maxNodes = (selector?.get("maxNodes")?.let { asLong(it) }?.toInt()) ?: NodeReadLimits.DEFAULT_MAX_NODES,
-        )
-        val maxResults = (selector?.get("maxResults")?.let { asLong(it) }?.toInt() ?: NODE_MAX_RESULTS)
-            .coerceIn(1, NODE_MAX_RESULTS_CAP)
-
         return try {
-            when (val result = AccessibilityNodeReader.readActiveWindow(limits)) {
-                is NodeReadResult.Success -> {
-                    val flat = AccessibilityNodeReader.flatten(result.root)
-                    val matched = flat.asSequence()
-                        .filter { node -> matchesSelector(node, selector) }
-                        .take(maxResults)
-                        .map { nodeObject(it) }
-                        .toList()
-                    linkedMapOf(
-                        "ok" to true,
-                        "nodes" to matched,
-                        "nodeCount" to result.stats.nodeCount,
-                        "truncated" to result.stats.truncated,
-                    )
-                }
-                is NodeReadResult.Failure -> err(result.errorCode.name, result.message)
+            val limits = NodeReadLimits(
+                maxDepth = nodeOptionInt(selector, "maxDepth") ?: NodeReadLimits.DEFAULT_MAX_DEPTH,
+                maxNodes = nodeOptionInt(selector, "maxNodes") ?: NodeReadLimits.DEFAULT_MAX_NODES,
+            )
+            val maxResults = (nodeOptionInt(selector, "maxResults") ?: NODE_MAX_RESULTS)
+                .coerceIn(1, NODE_MAX_RESULTS_CAP)
+            when (val result = AccessibilityNodeSelector.find(selector, limits, maxResults)) {
+                is NodeFindResult.Success -> linkedMapOf(
+                    "ok" to true,
+                    "nodes" to result.handles.map { handle ->
+                        nodeObject(handle.snapshot, handle.handleId, handle.locator.path)
+                    },
+                    "nodeCount" to result.stats.nodeCount,
+                    "truncated" to result.stats.truncated,
+                    "matchedCount" to result.matchedCount,
+                    "resultsTruncated" to result.resultsTruncated,
+                    "maxDepthReached" to result.stats.maxDepthReached,
+                    "maxDepth" to result.stats.maxDepth,
+                    "maxNodes" to result.stats.maxNodes,
+                    "elapsedMs" to result.stats.elapsedMs,
+                )
+                is NodeFindResult.Failure -> err(result.errorCode.name, result.message)
             }
         } catch (e: IllegalArgumentException) {
             err("INVALID_ARGUMENT", e.message ?: "节点读取参数非法")
@@ -550,20 +590,42 @@ class ScriptHost(
         }
     }
 
-    private fun matchesSelector(node: AccessibilityNodeSnapshot, selector: Map<*, *>?): Boolean {
-        if (selector == null) return true
-        (selector["text"] as? String)?.let { if (node.text != it) return false }
-        (selector["textContains"] as? String)?.let { if (node.text?.contains(it) != true) return false }
-        (selector["viewId"] as? String)?.let { if (node.viewId != it) return false }
-        (selector["desc"] as? String)?.let { if (node.description != it) return false }
-        (selector["className"] as? String)?.let { if (node.className != it) return false }
-        (selector["clickable"] as? Boolean)?.let { if (node.clickable != it) return false }
-        return true
+    private fun nodeOptionInt(selector: Map<*, *>?, key: String): Int? {
+        if (selector == null || !selector.containsKey(key)) return null
+        val raw = selector[key] ?: return null
+        val value = asLongStrict(raw) ?: throw IllegalArgumentException("$key 需要整数")
+        if (value < Int.MIN_VALUE || value > Int.MAX_VALUE) {
+            throw IllegalArgumentException("$key 超出整数范围")
+        }
+        return value.toInt()
     }
 
-    private fun nodeObject(node: AccessibilityNodeSnapshot): Map<String, Any?> {
+    /** 解析节点句柄并返回最新节点快照；失效/失败按 `NODE_STALE` 等错误码抛出。 */
+    private fun resolveNode(rawHandleId: Any?): Map<String, Any?>? {
+        val handleId = asLongStrict(rawHandleId)
+            ?: return err("INVALID_ARGUMENT", "节点句柄 handleId 需要整数")
+        return when (val result = AccessibilityNodeSelector.resolveHandle(handleId)) {
+            is NodeHandleResolution.Alive ->
+                nodeObject(result.snapshot, result.handleId, result.locator.path)
+            is NodeHandleResolution.Stale -> err("NODE_STALE", result.message)
+            is NodeHandleResolution.Failure -> err(result.errorCode.name, result.message)
+        }
+    }
+
+    private fun isNodeStale(rawHandleId: Any?): Boolean {
+        val handleId = asLongStrict(rawHandleId) ?: return true
+        return AccessibilityNodeSelector.resolveHandle(handleId) !is NodeHandleResolution.Alive
+    }
+
+    private fun nodeObject(
+        node: AccessibilityNodeSnapshot,
+        handleId: Long,
+        path: List<Int>,
+    ): Map<String, Any?> {
         val b = node.boundsInScreen
         return linkedMapOf(
+            "handleId" to handleId,
+            "path" to path,
             "text" to (node.text ?: ""),
             "viewId" to (node.viewId ?: ""),
             "desc" to (node.description ?: ""),

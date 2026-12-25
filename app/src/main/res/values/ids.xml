@@ -4,4 +4,8 @@
     <item name="stageb_target_a" type="id" />
     <item name="stageb_target_b" type="id" />
     <item name="stageb_gesture_target" type="id" />
+    <item name="script_detail_status" type="id" />
+    <item name="script_detail_log" type="id" />
+    <item name="script_detail_run" type="id" />
+    <item name="script_detail_back" type="id" />
 </resources>

@@ -1,0 +1,44 @@
+== :app T30 真机验收（正式节点选择器与节点句柄接口）==
+device: PPG-AN00 API 37
+wm size: Physical size: 1264x2800
+apk: app/build/outputs/apk/debug/app-debug.apk bytes=9499679 sha256=cbc07c86cb13d79ba2faa4e19c2b02d825593bbd4cb710bb901cf4b3df79638d
+[PASS] Manifest/版本核对通过：versionName=0.2.0-alpha、仅 SYSTEM_ALERT_WINDOW、无 INTERNET、core-a11y 正式选择器/句柄接口、core-script 边界未改动、无 OpenCV/新依赖
+[settings] 检测到服务已开启，先关闭以保持初始状态
+[settings] list item ScriptLite: (252, 1214, 805, 1290)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=true
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[settings] bound: }
+[install] adb install -r app/build/outputs/apk/debug/app-debug.apk
+Performing Streamed Install
+Success
+[screenshot] docs/evidence/app-T30-privacy.png (449652 bytes)
+[PASS] 首次启动隐私门禁：显示隐私说明与权限清单，未同意前不进入主界面
+[screenshot] docs/evidence/app-T30-home.png (380113 bytes)
+[PASS] 同意隐私说明后进入主界面：底部四页导航保留
+[screenshot] docs/evidence/app-T30-off-result.png (392834 bytes)
+[PASS] 未开启服务：findNodes 任意选择器均抛 NOT_CONNECTED（连接检查优先，兼容既有语义）
+[settings] list item ScriptLite: (252, 1239, 805, 1315)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=false
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='com.scriptlite.app/com.scriptlite.a11y.ScriptAccessibilityService' accessibility_enabled='1'
+[settings] bound: Service[label=ScriptLite, feedbackType[FEEDBACK_GENERIC], capabilities=161, eventTypes=[TYPE_WINDOW_STATE_CHANGED, TYPE_WINDOW_CONTENT_CHANGED], notificationTimeout=100, requestA11yBtn=false]}
+[screenshot] docs/evidence/app-T30-settings.png (146770 bytes)
+[PASS] 经系统无障碍设置页开启 ScriptLite
+[screenshot] docs/evidence/app-T30-select-result.png (433296 bytes)
+[PASS] 六类选择条件全部命中并返回句柄：text/textContains/viewId(com.scriptlite.app:id/script_detail_log)/desc/className/clickable；节点 handleId=5 path=[0, 8] bounds={'x': 70, 'y': 2354, 'width': 1124, 'height': 66}
+[PASS] 查找限制与统计：默认 maxDepth=32/maxNodes=1000、nodeCount=13、maxResults=2 截断 matchedCount=11 resultsTruncated=true、maxDepth=0/maxNodes=1 限深限数生效、自定义 maxDepth=20/maxNodes=500 生效
+[PASS] 句柄接口：node.refresh() 成功且保持同一 handleId，node.isStale()=false，返回字段含 path/bounds
+[screenshot] docs/evidence/app-T30-stale-result.png (348882 bytes)
+[PASS] 节点失效可观测：上一轮脚本结束后句柄已清理，旧 handleId=5 的 refreshNode() 抛 NODE_STALE、isNodeStale()=true；非法 handleId 抛 INVALID_ARGUMENT
+[settings] list item ScriptLite: (252, 1201, 805, 1277)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=true
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[settings] bound: }
+[screenshot] docs/evidence/app-T30-after-cleanup-settings.png (146599 bytes)
+[screenshot] docs/evidence/app-T30-home-final.png (411274 bytes)
+[PASS] 关闭服务并清理注入文件后：脚本页/模板页恢复空态，设备状态恢复初始
+[PASS] 已安装 APK 版本号为 0.2.0-alpha
+[crash] logcat -b crash 无本应用 FATAL 记录
+RESULT: ALL PASS
