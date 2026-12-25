@@ -1,0 +1,175 @@
+package com.scriptlite.image
+
+import kotlin.math.min
+
+/**
+ * T26 等待类 API 轮询统计（`waitColor` / `waitMultiColor` / `waitImage`）。
+ *
+ * 每次 [WaitEngine.waitFor] 开始时重置；无论命中、超时、stop 还是异常都会更新：
+ * - [timeoutMs] / [pollMs]：本次等待使用的超时与轮询间隔（毫秒）；
+ * - [pollCount]：实际执行的探测次数（含命中轮与失败轮，不含 stop 后未执行的轮次）；
+ * - [elapsedNanos] / [elapsedMs]：从开始到命中/超时/stop/异常的总耗时；
+ * - [lastError]：等待期间最后一次轮询失败（`CODE: message`），没有失败时为 `null`；
+ * - [hit] / [timedOut] / [stopped]：结束原因（命中/超时/被 stop 打断；异常时均为 false）。
+ */
+class WaitStats {
+    var timeoutMs: Long = 0L
+    var pollMs: Long = 0L
+    var pollCount: Int = 0
+    var elapsedNanos: Long = 0L
+    var lastError: String? = null
+    var hit: Boolean = false
+    var timedOut: Boolean = false
+    var stopped: Boolean = false
+
+    val elapsedMs: Double
+        get() = elapsedNanos / 1_000_000.0
+
+    internal fun reset(timeoutMs: Long, pollMs: Long) {
+        this.timeoutMs = timeoutMs
+        this.pollMs = pollMs
+        pollCount = 0
+        elapsedNanos = 0L
+        lastError = null
+        hit = false
+        timedOut = false
+        stopped = false
+    }
+
+    override fun toString(): String =
+        "WaitStats(timeoutMs=$timeoutMs, pollMs=$pollMs, pollCount=$pollCount, " +
+            "elapsedMs=${"%.3f".format(java.util.Locale.US, elapsedMs)}, lastError=$lastError, " +
+            "hit=$hit, timedOut=$timedOut, stopped=$stopped)"
+}
+
+/**
+ * 单次轮询结果（T26）：
+ * - [Hit]：命中，立即返回 [Hit.value]；
+ * - [Miss]：本轮未命中，等待下一轮；
+ * - [Failed]：本轮失败（例如截图回调失败），把 `CODE: message` 记入 [WaitStats.lastError] 后继续等待，
+ *   不另起错误码体系；错误码由调用方沿用既有模块（NOT_CONNECTED / SCREENSHOT_TIMEOUT 等）。
+ */
+sealed class WaitPoll<out T> {
+    data class Hit<T>(val value: T) : WaitPoll<T>()
+    data class Failed(val code: String, val message: String) : WaitPoll<Nothing>()
+    data object Miss : WaitPoll<Nothing>()
+}
+
+/**
+ * T26 等待类 API 的 core-image 正式轮询引擎（不依赖 OpenCV、不新增依赖）。
+ *
+ * 语义：
+ * - 进入后先探测一次（`timeoutMs == 0` 时只探测一次），之后按 [pollMs] 间隔轮询；
+ * - 每次探测前与等待间隙（每 [STOP_CHECK_SLICE_MS] 一段）检查 [stopRequested]；停止信号到达后快速返回
+ *   `null`（[WaitStats.stopped] = true），不会卡满 [timeoutMs]；这为 T54 阻塞 API 中断提供检查点；
+ * - [timeoutMs] 到期返回 `null`（[WaitStats.timedOut] = true）；命中返回探测结果（[WaitStats.hit] = true）；
+ * - 参数校验：`timeoutMs >= 0`、`pollMs > 0`，非法抛 [IllegalArgumentException]（由 ScriptHost 转成
+ *   既有 `INVALID_ARGUMENT` 错误信封，可观测）；
+ * - 探测回调可以抛出异常（例如匹配器参数非法/像素缓冲不可用）：异常直接向上抛出，耗时仍写入 stats；
+ * - [poll] 返回的命中对象由调用方按 T23/T24/T25 既有结果格式构造，等待引擎不重新定义匹配结果/坐标语义。
+ */
+object WaitEngine {
+    /** 默认等待超时（与需求/技术方案一致，5 秒）。 */
+    const val DEFAULT_TIMEOUT_MS: Long = 5_000L
+
+    /** 默认轮询间隔（与需求/技术方案一致，200ms）。 */
+    const val DEFAULT_POLL_MS: Long = 200L
+
+    /** 等待/检测停止信号的最大时间片（50ms，对齐 T54 的 50~200ms 检查要求）。 */
+    const val STOP_CHECK_SLICE_MS: Long = 50L
+
+    /** 校验等待参数：超时不能为负，轮询间隔必须为正。 */
+    fun validateParameters(timeoutMs: Long, pollMs: Long) {
+        require(timeoutMs >= 0L) { "timeoutMs 不能为负数: $timeoutMs" }
+        require(pollMs > 0L) { "pollMs 必须大于 0: $pollMs" }
+    }
+
+    /**
+     * 轮询执行 [poll] 直到命中、超时或被 [stopRequested] 打断。
+     *
+     * @param timeoutMs 总等待时长（毫秒，`0` 表示只探测一次）；非法抛 [IllegalArgumentException]
+     * @param pollMs 轮询间隔（毫秒，必须大于 0）；非法抛 [IllegalArgumentException]
+     * @param stopRequested 停止信号检查（每轮前与等待期间每 50ms 调用）
+     * @param stats 轮询统计，每次调用开始时重置
+     * @param poll 单次探测；返回 [WaitPoll.Hit]/[WaitPoll.Miss]/[WaitPoll.Failed]
+     * @return 命中值；超时、stop 或未命中均返回 `null`
+     */
+    fun <T : Any> waitFor(
+        timeoutMs: Long = DEFAULT_TIMEOUT_MS,
+        pollMs: Long = DEFAULT_POLL_MS,
+        stopRequested: () -> Boolean = { false },
+        stats: WaitStats = WaitStats(),
+        poll: () -> WaitPoll<T>,
+    ): T? {
+        validateParameters(timeoutMs, pollMs)
+        stats.reset(timeoutMs, pollMs)
+        val startNanos = System.nanoTime()
+        val timeoutNanos = millisToNanos(timeoutMs)
+        val pollNanos = millisToNanos(pollMs)
+        try {
+            var first = true
+            while (true) {
+                if (stopRequested()) {
+                    stats.stopped = true
+                    return null
+                }
+                val elapsedBeforePoll = System.nanoTime() - startNanos
+                if (!first && elapsedBeforePoll >= timeoutNanos) {
+                    stats.timedOut = true
+                    return null
+                }
+                first = false
+                stats.pollCount++
+                when (val outcome = poll()) {
+                    is WaitPoll.Hit -> {
+                        stats.hit = true
+                        return outcome.value
+                    }
+                    is WaitPoll.Failed -> {
+                        stats.lastError = "${outcome.code}: ${outcome.message}"
+                    }
+                    WaitPoll.Miss -> Unit
+                }
+                if (stopRequested()) {
+                    stats.stopped = true
+                    return null
+                }
+                val elapsedAfterPoll = System.nanoTime() - startNanos
+                if (elapsedAfterPoll >= timeoutNanos) {
+                    stats.timedOut = true
+                    return null
+                }
+                val sleepNanos = min(pollNanos, timeoutNanos - elapsedAfterPoll)
+                if (!sleepInterruptibly(sleepNanos, stopRequested)) {
+                    stats.stopped = true
+                    return null
+                }
+            }
+        } finally {
+            stats.elapsedNanos = (System.nanoTime() - startNanos).coerceAtLeast(0L)
+        }
+    }
+
+    /** 分段等待，每段最多 [STOP_CHECK_SLICE_MS]；stop 或线程中断时返回 false。 */
+    private fun sleepInterruptibly(durationNanos: Long, stopRequested: () -> Boolean): Boolean {
+        var remaining = durationNanos
+        while (remaining > 0L) {
+            if (stopRequested()) return false
+            val sliceNanos = min(remaining, STOP_CHECK_SLICE_MS * 1_000_000L)
+            val sliceMs = (sliceNanos / 1_000_000L).coerceAtLeast(1L)
+            try {
+                Thread.sleep(sliceMs)
+            } catch (e: InterruptedException) {
+                Thread.currentThread().interrupt()
+                return false
+            }
+            remaining -= sliceMs * 1_000_000L
+        }
+        return !stopRequested()
+    }
+
+    private fun millisToNanos(millis: Long): Long =
+        if (millis <= 0L) 0L
+        else if (millis > Long.MAX_VALUE / 1_000_000L) Long.MAX_VALUE
+        else millis * 1_000_000L
+}

@@ -1,0 +1,15 @@
+== ScriptLite :app T26 Manifest / 等待类 API 核对 ==
+apk: app/build/outputs/apk/debug/app-debug.apk
+
+PASS: versionName == 0.2.0-alpha -> 0.2.0-alpha
+PASS: application-label == ScriptLite -> application-label:'ScriptLite'
+PASS: 仅 SYSTEM_ALERT_WINDOW -> ["uses-permission: name='android.permission.SYSTEM_ALERT_WINDOW'"]
+PASS: badging 无 INTERNET -> ["uses-permission: name='android.permission.SYSTEM_ALERT_WINDOW'"]
+PASS: merged manifest 无 INTERNET 权限
+PASS: core-image WaitEngine 正式接口（waitFor/WaitStats/WaitPoll/参数校验） -> core-image/src/main/kotlin/com/scriptlite/image/WaitEngine.kt
+PASS: core-script 暴露 isStopRequested 停止信号
+PASS: ScriptHost wait APIs 进入公开/内部白名单与 PRELUDE
+PASS: ScriptDetailActivity 提供停止入口并调用 engine.stop()
+PASS: 无 OpenCV / 新依赖（quickjs 仍为 1.1.4）
+PASS: app 复用既有 core 模块（未新增模块依赖）
+PASS: ScriptDetailActivity exported=false

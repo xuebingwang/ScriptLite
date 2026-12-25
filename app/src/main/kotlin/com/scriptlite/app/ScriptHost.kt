@@ -29,6 +29,9 @@ import com.scriptlite.image.PixelBufferCache
 import com.scriptlite.image.PreparedTemplate
 import com.scriptlite.image.RegionLimitConfig
 import com.scriptlite.image.TemplateMatchConfig
+import com.scriptlite.image.WaitEngine
+import com.scriptlite.image.WaitPoll
+import com.scriptlite.image.WaitStats
 import com.scriptlite.script.QuickJsScriptEngine
 import com.scriptlite.script.ScriptApiWhitelist
 import kotlinx.coroutines.Dispatchers
@@ -98,6 +101,9 @@ class ScriptHost(
                 __sl.findImageJson = __sl_findImageJson;
                 __sl.findColor = __sl_findColor;
                 __sl.findMultiColor = __sl_findMultiColor;
+                __sl.waitColor = __sl_waitColor;
+                __sl.waitMultiColor = __sl_waitMultiColor;
+                __sl.waitImage = __sl_waitImage;
                 __sl.findNodes = __sl_findNodes;
                 __sl.resolveNode = __sl_resolveNode;
                 __sl.isNodeStale = __sl_isNodeStale;
@@ -141,6 +147,9 @@ class ScriptHost(
                 globalThis.findImage = function(templateName, region, options) { return __slDecode(__sl.findImage(templateName, region, options)); };
                 globalThis.findColor = function(color, region, options) { return __slDecode(__sl.findColor(color, region, options)); };
                 globalThis.findMultiColor = function(firstColor, offsets, region, options) { return __slDecode(__sl.findMultiColor(firstColor, offsets, region, options)); };
+                globalThis.waitColor = function(color, region, options) { return __slDecode(__sl.waitColor(color, region, options)); };
+                globalThis.waitMultiColor = function(firstColor, offsets, region, options) { return __slDecode(__sl.waitMultiColor(firstColor, offsets, region, options)); };
+                globalThis.waitImage = function(templateName, region, options) { return __slDecode(__sl.waitImage(templateName, region, options)); };
                 globalThis.findNodes = function(selector) { return __slDecodeNodes(__sl.findNodes(selector)); };
                 globalThis.refreshNode = function(handle) { return __slWrapNode(__slDecode(__sl.resolveNode(__slHandleId(handle)))); };
                 globalThis.isNodeStale = function(handle) { return __sl.isNodeStale(__slHandleId(handle)); };
@@ -162,12 +171,14 @@ class ScriptHost(
             publicApis = linkedSetOf(
                 "log", "isConnected", "screenSize", "capture",
                 "findImage", "findImageJson", "findColor", "findMultiColor",
+                "waitColor", "waitMultiColor", "waitImage",
                 "findNodes", "refreshNode", "isNodeStale",
                 "click", "swipe", "longPress",
             ),
             internalBindings = linkedSetOf(
                 "__sl_log", "__sl_isConnected", "__sl_screenSize", "__sl_capture",
                 "__sl_findImage", "__sl_findImageJson", "__sl_findColor", "__sl_findMultiColor",
+                "__sl_waitColor", "__sl_waitMultiColor", "__sl_waitImage",
                 "__sl_findNodes", "__sl_resolveNode", "__sl_isNodeStale",
                 "__sl_click", "__sl_swipe", "__sl_longPress",
             ),
@@ -176,6 +187,10 @@ class ScriptHost(
 
     private val pixelCache = PixelBufferCache()
     private val templates = HashMap<String, PreparedTemplate>()
+
+    /** 当前引擎的停止信号（T26/T54：等待类 API 在每次轮询前与 50ms 等待切片内检查）。 */
+    @Volatile
+    private var stopSignal: () -> Boolean = { false }
 
     @Volatile
     private var buffer: PixelBuffer? = null
@@ -200,6 +215,7 @@ class ScriptHost(
         val whitelist = engine.apiWhitelist
             ?: throw IllegalStateException("ScriptHost 需要使用配置了 API 白名单的 QuickJsScriptEngine")
         require(whitelist == API_WHITELIST) { "ScriptHost 与引擎的脚本 API 白名单不一致" }
+        stopSignal = { engine.isStopRequested }
         engine.defineFunction("__sl_log") { args ->
             val message = args.joinToString(" ") { it?.toString() ?: "null" }
             onLog(message)
@@ -226,6 +242,16 @@ class ScriptHost(
         }
 
         engine.defineFunction("__sl_findMultiColor") { args -> encode(findMultiColor(args)) }
+
+        engine.defineFunction("__sl_waitColor") { args ->
+            val color = parseColor(args.getOrNull(0))
+                ?: return@defineFunction encode(err("INVALID_ARGUMENT", "color 需要 #RRGGBB / 0xRRGGBB 字符串或整数"))
+            encode(waitColor(color, asMap(args.getOrNull(1)), asMap(args.getOrNull(2))))
+        }
+
+        engine.defineFunction("__sl_waitMultiColor") { args -> encode(waitMultiColor(args)) }
+
+        engine.defineFunction("__sl_waitImage") { args -> encode(waitImage(args)) }
 
         engine.defineFunction("__sl_click") { args ->
             val x = args.getOrNull(0)?.let { asDouble(it) }
@@ -317,16 +343,26 @@ class ScriptHost(
         }
 
         return try {
-            val stats = ImageSearchStats()
-            val match = ImageMatcher.findImage(
-                prepared, source, rect, TemplateMatchConfig(threshold = threshold), stats, RegionLimitConfig(),
-            ) ?: return null
-            matchObject(match, stats)
+            matchImageValue(prepared, source, rect, threshold)
         } catch (e: IllegalArgumentException) {
             err("INVALID_ARGUMENT", e.message ?: "找图参数非法")
         } catch (e: IllegalStateException) {
             err("FRAME_UNAVAILABLE", e.message ?: "像素缓冲不可用")
         }
+    }
+
+    /** T25 找图核心匹配（findImage 与 waitImage 共用；返回 null 表示未命中，非法参数抛既有异常）。 */
+    private fun matchImageValue(
+        prepared: PreparedTemplate,
+        source: PixelBuffer,
+        rect: Rect,
+        threshold: Float,
+    ): Map<String, Any?>? {
+        val stats = ImageSearchStats()
+        val match = ImageMatcher.findImage(
+            prepared, source, rect, TemplateMatchConfig(threshold = threshold), stats, RegionLimitConfig(),
+        ) ?: return null
+        return matchObject(match, stats)
     }
 
     private fun matchObject(match: ImageMatch, stats: ImageSearchStats): Map<String, Any?> {
@@ -399,27 +435,7 @@ class ScriptHost(
         val source = buffer ?: return err("FRAME_UNAVAILABLE", "没有可用截图帧，请先调用 capture()")
 
         return try {
-            val stats = ColorSearchStats()
-            val hit = ColorMatcher.findColor(source, color, rect, threshold, stats, RegionLimitConfig())
-                ?: return null
-            val searched = stats.searchedRegion
-            linkedMapOf(
-                // 稳定字段
-                "x" to hit.x,
-                "y" to hit.y,
-                "score" to hit.score.toDouble(),
-                // 扩展字段（stats）
-                "color" to String.format(java.util.Locale.ROOT, "#%06X", color),
-                "threshold" to threshold,
-                "region" to linkedMapOf<String, Any?>(
-                    "x" to (searched?.left ?: 0),
-                    "y" to (searched?.top ?: 0),
-                    "width" to (searched?.width() ?: 0),
-                    "height" to (searched?.height() ?: 0),
-                ),
-                "elapsedMs" to stats.elapsedMs,
-                "scannedPixels" to stats.scannedPixels,
-            )
+            matchColorValue(color, source, rect, threshold)
         } catch (e: IllegalArgumentException) {
             err("INVALID_ARGUMENT", e.message ?: "找色参数非法")
         } catch (e: IllegalStateException) {
@@ -427,37 +443,46 @@ class ScriptHost(
         }
     }
 
+    /** T23 找色核心匹配（findColor 与 waitColor 共用；返回 null 表示未命中）。 */
+    private fun matchColorValue(
+        color: Int,
+        source: PixelBuffer,
+        rect: Rect,
+        threshold: Int,
+    ): Map<String, Any?>? {
+        val stats = ColorSearchStats()
+        val hit = ColorMatcher.findColor(source, color, rect, threshold, stats, RegionLimitConfig())
+            ?: return null
+        val searched = stats.searchedRegion
+        return linkedMapOf(
+            // 稳定字段
+            "x" to hit.x,
+            "y" to hit.y,
+            "score" to hit.score.toDouble(),
+            // 扩展字段（stats）
+            "color" to String.format(java.util.Locale.ROOT, "#%06X", color),
+            "threshold" to threshold,
+            "region" to linkedMapOf<String, Any?>(
+                "x" to (searched?.left ?: 0),
+                "y" to (searched?.top ?: 0),
+                "width" to (searched?.width() ?: 0),
+                "height" to (searched?.height() ?: 0),
+            ),
+            "elapsedMs" to stats.elapsedMs,
+            "scannedPixels" to stats.scannedPixels,
+        )
+    }
+
     // ------------------------------------------------------------------
     // findMultiColor（T24：基准色 + 偏移点 ≤8，语义对齐 T23 ColorMatcher）
     // ------------------------------------------------------------------
 
     private fun findMultiColor(args: Array<Any?>): Map<String, Any?>? {
-        val firstColor = parseColor(args.getOrNull(0))
-            ?: return err("INVALID_ARGUMENT", "firstColor 需要 #RRGGBB / 0xRRGGBB 字符串或整数")
-        val offsets = when (val parsed = parseOffsets(args.getOrNull(1))) {
-            is OffsetParseResult.Ok -> parsed.offsets
-            is OffsetParseResult.Error -> return err("INVALID_ARGUMENT", parsed.message)
-        }
-        val rect = rectOf(asMap(args.getOrNull(2)))
-            ?: return err("INVALID_REGION", "region 需要 {x, y, width, height} 四个有限整数")
-        val options = asMap(args.getOrNull(3))
-        val threshold = if (options != null && options.containsKey("threshold")) {
-            asDouble(options["threshold"])
-                ?: return err("INVALID_ARGUMENT", "threshold 需要有限数值")
-        } else {
-            MultiColorMatcher.DEFAULT_THRESHOLD.toDouble()
-        }
-        val algorithm = when (val raw = options?.get("algorithm")) {
-            null -> ColorMatcher.DEFAULT_ALGORITHM
-            is String -> ColorMatchAlgorithm.entries.firstOrNull { it.name.equals(raw.trim(), ignoreCase = true) }
-                ?: return err(
-                    "INVALID_ARGUMENT",
-                    "algorithm 需要 CHANNEL_TOLERANCE / EUCLIDEAN_DISTANCE / SIMILARITY_PERCENT",
-                )
-            else -> return err(
-                "INVALID_ARGUMENT",
-                "algorithm 需要 CHANNEL_TOLERANCE / EUCLIDEAN_DISTANCE / SIMILARITY_PERCENT",
-            )
+        val query = when (val parsed = parseMultiColorQuery(
+            args.getOrNull(0), args.getOrNull(1), args.getOrNull(2), asMap(args.getOrNull(3)),
+        )) {
+            is MultiColorParse.Ok -> parsed.query
+            is MultiColorParse.Error -> return err(parsed.code, parsed.message)
         }
 
         if (!ScriptAccessibilityService.isConnected) {
@@ -466,43 +491,325 @@ class ScriptHost(
         val source = buffer ?: return err("FRAME_UNAVAILABLE", "没有可用截图帧，请先调用 capture()")
 
         return try {
-            val stats = MultiColorSearchStats()
-            val hit = MultiColorMatcher.findMultiColor(
-                buffer = source,
-                firstColor = firstColor,
-                offsets = offsets,
-                region = rect,
-                config = ColorMatchConfig(algorithm, threshold),
-                stats = stats,
-                limits = RegionLimitConfig(),
-            ) ?: return null
-            val searched = stats.searchedRegion
-            linkedMapOf(
-                // 稳定字段
-                "x" to hit.x,
-                "y" to hit.y,
-                "score" to hit.score.toDouble(),
-                // 扩展字段（stats）
-                "firstColor" to String.format(java.util.Locale.ROOT, "#%06X", firstColor and 0xFFFFFF),
-                "offsetCount" to offsets.size,
-                "algorithm" to (stats.algorithm?.name ?: algorithm.name),
-                "threshold" to stats.threshold,
-                "region" to linkedMapOf<String, Any?>(
-                    "x" to (searched?.left ?: 0),
-                    "y" to (searched?.top ?: 0),
-                    "width" to (searched?.width() ?: 0),
-                    "height" to (searched?.height() ?: 0),
-                ),
-                "elapsedMs" to stats.elapsedMs,
-                "scannedPixels" to stats.scannedPixels,
-                "baseCandidates" to stats.baseCandidates,
-                "offsetChecks" to stats.offsetChecks,
-            )
+            matchMultiColorValue(query, source)
         } catch (e: IllegalArgumentException) {
             err("INVALID_ARGUMENT", e.message ?: "多点找色参数非法")
         } catch (e: IllegalStateException) {
             err("FRAME_UNAVAILABLE", e.message ?: "像素缓冲不可用")
         }
+    }
+
+    /** 解析 findMultiColor / waitMultiColor 的匹配参数（保持 T24 的校验顺序与错误码）。 */
+    private fun parseMultiColorQuery(
+        firstColorRaw: Any?,
+        offsetsRaw: Any?,
+        regionRaw: Any?,
+        options: Map<*, *>?,
+    ): MultiColorParse {
+        val firstColor = parseColor(firstColorRaw)
+            ?: return MultiColorParse.Error(
+                "INVALID_ARGUMENT",
+                "firstColor 需要 #RRGGBB / 0xRRGGBB 字符串或整数",
+            )
+        val offsets = when (val parsed = parseOffsets(offsetsRaw)) {
+            is OffsetParseResult.Ok -> parsed.offsets
+            is OffsetParseResult.Error -> return MultiColorParse.Error("INVALID_ARGUMENT", parsed.message)
+        }
+        val rect = rectOf(asMap(regionRaw))
+            ?: return MultiColorParse.Error("INVALID_REGION", "region 需要 {x, y, width, height} 四个有限整数")
+        val threshold = if (options != null && options.containsKey("threshold")) {
+            asDouble(options["threshold"])
+                ?: return MultiColorParse.Error("INVALID_ARGUMENT", "threshold 需要有限数值")
+        } else {
+            MultiColorMatcher.DEFAULT_THRESHOLD.toDouble()
+        }
+        val algorithm = when (val raw = options?.get("algorithm")) {
+            null -> ColorMatcher.DEFAULT_ALGORITHM
+            is String -> ColorMatchAlgorithm.entries.firstOrNull { it.name.equals(raw.trim(), ignoreCase = true) }
+                ?: return MultiColorParse.Error(
+                    "INVALID_ARGUMENT",
+                    "algorithm 需要 CHANNEL_TOLERANCE / EUCLIDEAN_DISTANCE / SIMILARITY_PERCENT",
+                )
+            else -> return MultiColorParse.Error(
+                "INVALID_ARGUMENT",
+                "algorithm 需要 CHANNEL_TOLERANCE / EUCLIDEAN_DISTANCE / SIMILARITY_PERCENT",
+            )
+        }
+        return MultiColorParse.Ok(MultiColorQuery(firstColor, offsets, rect, threshold, algorithm))
+    }
+
+    /** T24 多点找色核心匹配（findMultiColor 与 waitMultiColor 共用；返回 null 表示未命中）。 */
+    private fun matchMultiColorValue(query: MultiColorQuery, source: PixelBuffer): Map<String, Any?>? {
+        val stats = MultiColorSearchStats()
+        val hit = MultiColorMatcher.findMultiColor(
+            buffer = source,
+            firstColor = query.firstColor,
+            offsets = query.offsets,
+            region = query.rect,
+            config = ColorMatchConfig(query.algorithm, query.threshold),
+            stats = stats,
+            limits = RegionLimitConfig(),
+        ) ?: return null
+        val searched = stats.searchedRegion
+        return linkedMapOf(
+            // 稳定字段
+            "x" to hit.x,
+            "y" to hit.y,
+            "score" to hit.score.toDouble(),
+            // 扩展字段（stats）
+            "firstColor" to String.format(java.util.Locale.ROOT, "#%06X", query.firstColor and 0xFFFFFF),
+            "offsetCount" to query.offsets.size,
+            "algorithm" to (stats.algorithm?.name ?: query.algorithm.name),
+            "threshold" to stats.threshold,
+            "region" to linkedMapOf<String, Any?>(
+                "x" to (searched?.left ?: 0),
+                "y" to (searched?.top ?: 0),
+                "width" to (searched?.width() ?: 0),
+                "height" to (searched?.height() ?: 0),
+            ),
+            "elapsedMs" to stats.elapsedMs,
+            "scannedPixels" to stats.scannedPixels,
+            "baseCandidates" to stats.baseCandidates,
+            "offsetChecks" to stats.offsetChecks,
+        )
+    }
+
+    // ------------------------------------------------------------------
+    // T26 waitColor / waitMultiColor / waitImage
+    // ------------------------------------------------------------------
+
+    private fun waitColor(
+        color: Int,
+        region: Map<*, *>?,
+        options: Map<*, *>?,
+    ): Map<String, Any?>? {
+        val rect = rectOf(region)
+            ?: return err("INVALID_REGION", "region 需要 {x, y, width, height} 四个有限整数")
+        val threshold = if (options != null && options.containsKey("threshold")) {
+            val value = asLongStrict(options["threshold"])
+            if (value == null || value < Int.MIN_VALUE || value > Int.MAX_VALUE) {
+                return err("INVALID_ARGUMENT", "threshold 需要有限整数")
+            }
+            value.toInt()
+        } else {
+            ColorMatcher.DEFAULT_THRESHOLD
+        }
+        val waitOptions = try {
+            parseWaitOptions(options)
+        } catch (e: WaitAbort) {
+            return err(e.code, e.message ?: "等待参数非法")
+        }
+        if (!ScriptAccessibilityService.isConnected) {
+            return err("NOT_CONNECTED", "无障碍服务未连接，无法等待找色")
+        }
+        val stats = WaitStats()
+        return executeWait("waitColor", waitOptions, stats) {
+            val capture = captureBlocking()
+            val failure = errorInfo(capture)
+            if (failure != null) {
+                WaitPoll.Failed(failure.first, failure.second)
+            } else {
+                val source = buffer
+                if (source == null) {
+                    WaitPoll.Failed("FRAME_UNAVAILABLE", "没有可用截图帧，请先调用 capture()")
+                } else {
+                    try {
+                        val hit = matchColorValue(color, source, rect, threshold)
+                        if (hit == null) WaitPoll.Miss else WaitPoll.Hit(hit)
+                    } catch (e: IllegalArgumentException) {
+                        throw WaitAbort("INVALID_ARGUMENT", e.message ?: "找色参数非法")
+                    } catch (e: IllegalStateException) {
+                        throw WaitAbort("FRAME_UNAVAILABLE", e.message ?: "像素缓冲不可用")
+                    }
+                }
+            }
+        }
+    }
+
+    private fun waitMultiColor(args: Array<Any?>): Map<String, Any?>? {
+        val options = asMap(args.getOrNull(3))
+        val query = when (val parsed = parseMultiColorQuery(
+            args.getOrNull(0), args.getOrNull(1), args.getOrNull(2), options,
+        )) {
+            is MultiColorParse.Ok -> parsed.query
+            is MultiColorParse.Error -> return err(parsed.code, parsed.message)
+        }
+        val waitOptions = try {
+            parseWaitOptions(options)
+        } catch (e: WaitAbort) {
+            return err(e.code, e.message ?: "等待参数非法")
+        }
+        if (!ScriptAccessibilityService.isConnected) {
+            return err("NOT_CONNECTED", "无障碍服务未连接，无法等待多点找色")
+        }
+        val stats = WaitStats()
+        return executeWait("waitMultiColor", waitOptions, stats) {
+            val capture = captureBlocking()
+            val failure = errorInfo(capture)
+            if (failure != null) {
+                WaitPoll.Failed(failure.first, failure.second)
+            } else {
+                val source = buffer
+                if (source == null) {
+                    WaitPoll.Failed("FRAME_UNAVAILABLE", "没有可用截图帧，请先调用 capture()")
+                } else {
+                    try {
+                        val hit = matchMultiColorValue(query, source)
+                        if (hit == null) WaitPoll.Miss else WaitPoll.Hit(hit)
+                    } catch (e: IllegalArgumentException) {
+                        throw WaitAbort("INVALID_ARGUMENT", e.message ?: "多点找色参数非法")
+                    } catch (e: IllegalStateException) {
+                        throw WaitAbort("FRAME_UNAVAILABLE", e.message ?: "像素缓冲不可用")
+                    }
+                }
+            }
+        }
+    }
+
+    private fun waitImage(args: Array<Any?>): Map<String, Any?>? {
+        val region = asMap(args.getOrNull(1))
+        val options = asMap(args.getOrNull(2))
+        val rect = rectOf(region)
+            ?: return err("INVALID_REGION", "region 需要 {x, y, width, height} 四个有限整数")
+        val threshold = if (options != null && options.containsKey("threshold")) {
+            asDouble(options["threshold"])?.toFloat()
+                ?: return err("INVALID_ARGUMENT", "threshold 需要有限数值")
+        } else {
+            ImageMatcher.DEFAULT_THRESHOLD
+        }
+        val waitOptions = try {
+            parseWaitOptions(options)
+        } catch (e: WaitAbort) {
+            return err(e.code, e.message ?: "等待参数非法")
+        }
+        if (!ScriptAccessibilityService.isConnected) {
+            return err("NOT_CONNECTED", "无障碍服务未连接，无法等待找图")
+        }
+        val prepared = when (val t = loadTemplate(args.getOrNull(0))) {
+            is PreparedTemplate -> t
+            is TemplateLoadError -> return err(t.code, t.message)
+            else -> return err("TEMPLATE_NOT_FOUND", "模板未找到")
+        }
+        val stats = WaitStats()
+        return executeWait("waitImage", waitOptions, stats) {
+            val capture = captureBlocking()
+            val failure = errorInfo(capture)
+            if (failure != null) {
+                WaitPoll.Failed(failure.first, failure.second)
+            } else {
+                val source = buffer
+                if (source == null) {
+                    WaitPoll.Failed("FRAME_UNAVAILABLE", "没有可用截图帧，请先调用 capture()")
+                } else {
+                    try {
+                        val hit = matchImageValue(prepared, source, rect, threshold)
+                        if (hit == null) WaitPoll.Miss else WaitPoll.Hit(hit)
+                    } catch (e: IllegalArgumentException) {
+                        throw WaitAbort("INVALID_ARGUMENT", e.message ?: "找图参数非法")
+                    } catch (e: IllegalStateException) {
+                        throw WaitAbort("FRAME_UNAVAILABLE", e.message ?: "像素缓冲不可用")
+                    }
+                }
+            }
+        }
+    }
+
+    private fun parseWaitOptions(options: Map<*, *>?): WaitOptions {
+        val timeoutMs = parseWaitLongOption(options, "timeoutMs") ?: WaitEngine.DEFAULT_TIMEOUT_MS
+        val pollMs = parseWaitLongOption(options, "pollMs") ?: WaitEngine.DEFAULT_POLL_MS
+        try {
+            WaitEngine.validateParameters(timeoutMs, pollMs)
+        } catch (e: IllegalArgumentException) {
+            throw WaitAbort("INVALID_ARGUMENT", e.message ?: "等待参数非法")
+        }
+        return WaitOptions(timeoutMs, pollMs)
+    }
+
+    private fun parseWaitLongOption(options: Map<*, *>?, key: String): Long? {
+        if (options == null || !options.containsKey(key)) return null
+        val raw = options[key]
+        val value = (raw as? Number)?.toDouble()
+            ?: throw WaitAbort("INVALID_ARGUMENT", "$key 需要有限整数")
+        if (!value.isFinite() || value != Math.rint(value) ||
+            value < Long.MIN_VALUE.toDouble() || value > Long.MAX_VALUE.toDouble()
+        ) {
+            throw WaitAbort("INVALID_ARGUMENT", "$key 需要有限整数")
+        }
+        return value.toLong()
+    }
+
+    /**
+     * 执行一次等待（T26）：委托 `core-image` [WaitEngine] 轮询/超时/停止检查，
+     * 每轮通过 [captureBlocking] 取新帧后复用 find 类匹配核心逻辑与结果/错误码。
+     */
+    private fun executeWait(
+        name: String,
+        options: WaitOptions,
+        stats: WaitStats,
+        poll: () -> WaitPoll<Map<String, Any?>>,
+    ): Map<String, Any?>? {
+        val result = try {
+            WaitEngine.waitFor<Map<String, Any?>>(
+                timeoutMs = options.timeoutMs,
+                pollMs = options.pollMs,
+                stopRequested = { stopSignal() },
+                stats = stats,
+                poll = poll,
+            )
+        } catch (e: WaitAbort) {
+            stats.lastError = "${e.code}: ${e.message ?: "等待参数非法"}"
+            logWait(name, stats, null)
+            return err(e.code, e.message ?: "等待参数非法")
+        } catch (e: IllegalArgumentException) {
+            val message = e.message ?: "等待参数非法"
+            stats.lastError = "INVALID_ARGUMENT: $message"
+            logWait(name, stats, null)
+            return err("INVALID_ARGUMENT", message)
+        }
+        logWait(name, stats, result)
+        return result?.let { withWaitStats(it, stats) }
+    }
+
+    private fun withWaitStats(hit: Map<String, Any?>, stats: WaitStats): Map<String, Any?> =
+        LinkedHashMap(hit).apply {
+            put(
+                "wait",
+                linkedMapOf<String, Any?>(
+                    "outcome" to "hit",
+                    "hit" to stats.hit,
+                    "timedOut" to stats.timedOut,
+                    "stopped" to stats.stopped,
+                    "pollCount" to stats.pollCount,
+                    "elapsedMs" to stats.elapsedMs,
+                    "timeoutMs" to stats.timeoutMs,
+                    "pollMs" to stats.pollMs,
+                    "lastError" to (stats.lastError ?: JSONObject.NULL),
+                ),
+            )
+        }
+
+    private fun logWait(name: String, stats: WaitStats, hit: Map<String, Any?>?) {
+        val outcome = when {
+            stats.hit -> "hit"
+            stats.stopped -> "stopped"
+            stats.timedOut -> "timeout"
+            else -> "error"
+        }
+        val resultInfo = hit?.let {
+            " x=${it["x"]} y=${it["y"]} score=${it["score"]}"
+        } ?: ""
+        val elapsed = String.format(java.util.Locale.US, "%.1f", stats.elapsedMs)
+        onLog(
+            "$name outcome=$outcome pollCount=${stats.pollCount} elapsedMs=$elapsed " +
+                "timeoutMs=${stats.timeoutMs} pollMs=${stats.pollMs} " +
+                "lastError=${stats.lastError ?: "none"}$resultInfo",
+        )
+    }
+
+    private fun errorInfo(result: Map<String, Any?>?): Pair<String, String>? {
+        val raw = result?.get(ERR_KEY) as? String ?: return null
+        val index = raw.indexOf(": ")
+        return if (index > 0) raw.substring(0, index) to raw.substring(index + 2) else "UNKNOWN" to raw
     }
 
     private fun parseOffsets(value: Any?): OffsetParseResult {
@@ -772,6 +1079,26 @@ class ScriptHost(
         is List<*> -> JSONArray().also { out -> value.forEach { out.put(toJson(it)) } }
         else -> value
     }
+}
+
+/** T26 等待选项（已校验）。 */
+private data class WaitOptions(val timeoutMs: Long, val pollMs: Long)
+
+/** T26 等待过程中需要立即中止并映射既有错误码的错误（如匹配器参数/缓冲异常）。 */
+private class WaitAbort(val code: String, override val message: String) : RuntimeException(message)
+
+/** T24/T26 多点找色查询参数。 */
+private data class MultiColorQuery(
+    val firstColor: Int,
+    val offsets: List<ColorOffset>,
+    val rect: Rect,
+    val threshold: Double,
+    val algorithm: ColorMatchAlgorithm,
+)
+
+private sealed class MultiColorParse {
+    class Ok(val query: MultiColorQuery) : MultiColorParse()
+    class Error(val code: String, val message: String) : MultiColorParse()
 }
 
 /** 模板解析失败的内部载体（错误码 + 消息）。 */

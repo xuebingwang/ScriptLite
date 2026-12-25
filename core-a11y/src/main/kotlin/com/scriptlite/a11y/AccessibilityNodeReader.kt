@@ -30,6 +30,7 @@ data class AccessibilityNodeSnapshot(
     val boundsInScreen: Rect?,
     val clickable: Boolean,
     val enabled: Boolean,
+    val editable: Boolean = false,
     val visibleToUser: Boolean,
     val children: List<AccessibilityNodeSnapshot> = emptyList(),
 )
@@ -217,6 +218,7 @@ object AccessibilityNodeReader {
                 boundsInScreen = bounds,
                 clickable = node.isClickable,
                 enabled = node.isEnabled,
+                editable = node.isEditable,
                 visibleToUser = node.isVisibleToUser,
                 children = children,
             )

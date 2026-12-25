@@ -24,8 +24,9 @@ import java.util.Collections
  *
  * 执行复用 `core-script` 的 [QuickJsScriptEngine]（suspend API + 后台求值），
  * 宿主能力由 [ScriptHost] 注入（`log` / `isConnected` / `capture` / `findImage` /
- * `findImageJson` / `findColor` / `findMultiColor` / `click` / `swipe` / `longPress` / `findNodes`），
- * 从而把脚本执行、模板匹配、多点找色与无障碍能力串成可用调用链（M3/T24）。
+ * `findImageJson` / `findColor` / `findMultiColor` / `waitColor` / `waitMultiColor` /
+ * `waitImage` / `click` / `swipe` / `longPress` / `findNodes`），
+ * 从而把脚本执行、模板匹配、多点找色、等待类 API 与无障碍能力串成可用调用链（M3/T24/T26）。
  */
 class ScriptDetailActivity : Activity() {
 
@@ -38,9 +39,12 @@ class ScriptDetailActivity : Activity() {
     private lateinit var statusText: TextView
     private lateinit var logText: TextView
     private lateinit var runButton: TextView
+    private lateinit var stopButton: TextView
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     @Volatile
     private var running = false
+    @Volatile
+    private var engineRef: QuickJsScriptEngine? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -122,6 +126,13 @@ class ScriptDetailActivity : Activity() {
             contentDescription = "执行脚本按钮"
         }
         page.addView(runButton)
+        stopButton = horizontalButton("停止脚本", primary = false) { requestStop() }.apply {
+            id = R.id.script_detail_stop
+            contentDescription = "停止脚本按钮"
+            isEnabled = false
+            alpha = 0.5f
+        }
+        page.addView(stopButton)
         page.addView(
             horizontalButton("返回", primary = false) { finish() }.apply {
                 id = R.id.script_detail_back
@@ -141,8 +152,11 @@ class ScriptDetailActivity : Activity() {
     private fun runScript(file: File) {
         if (running) return
         running = true
+        engineRef = null
         runButton.isEnabled = false
         runButton.alpha = 0.6f
+        stopButton.isEnabled = true
+        stopButton.alpha = 1f
         statusText.text = "状态：准备截图帧…"
         logText.text = "日志：-"
 
@@ -164,6 +178,7 @@ class ScriptDetailActivity : Activity() {
                         ScriptEngineConfig(evaluationTimeoutMillis = TIMEOUT_MS),
                         apiWhitelist = ScriptHost.API_WHITELIST,
                     )
+                    engineRef = engine
                     var beginError: String? = null
                     try {
                         // 1) 取一帧截图并复制为 PixelBuffer（服务未连接时立即返回错误，不阻塞）
@@ -185,6 +200,7 @@ class ScriptDetailActivity : Activity() {
                     } catch (t: Throwable) {
                         "状态：执行失败（${t::class.simpleName}）：${t.message}"
                     } finally {
+                        engineRef = null
                         runCatching { host.end() }
                         runCatching { engine.close() }
                     }
@@ -201,6 +217,17 @@ class ScriptDetailActivity : Activity() {
             running = false
             runButton.isEnabled = true
             runButton.alpha = 1f
+            stopButton.isEnabled = false
+            stopButton.alpha = 0.5f
         }
+    }
+
+    /** T26/T54：用户点击“停止脚本”，向当前引擎发出 stop 信号（等待类 API 在轮询间隙快速退出）。 */
+    private fun requestStop() {
+        if (!running) return
+        statusText.text = "状态：正在停止…"
+        stopButton.isEnabled = false
+        stopButton.alpha = 0.5f
+        engineRef?.stop()
     }
 }

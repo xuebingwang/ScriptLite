@@ -13,12 +13,15 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "docs/下一里程碑任务清单.md",
+                "file": "docs/开发任务清单 WBS.md",
                 "mode": "source",
-                "source": false
+                "source": false,
+                "backlinks": null,
+                "propertiesDisplay": null,
+                "inlineTitle": null
               },
               "icon": "lucide-file",
-              "title": "下一里程碑任务清单"
+              "title": "开发任务清单 WBS"
             }
           }
         ]
@@ -83,7 +86,8 @@
       }
     ],
     "direction": "horizontal",
-    "width": 300
+    "width": 300,
+    "collapsed": true
   },
   "right": {
     "id": "3271dcebacdc3740",
@@ -190,6 +194,17 @@
   },
   "active": "6ef226a2d911dee0",
   "lastOpenFiles": [
+    "docs/evidence/app-T26-真机验收.txt",
+    "docs/evidence/app-T26-home-final.png",
+    "docs/evidence/app-T26-after-cleanup-settings.png",
+    "docs/evidence/app-T26-stop.png",
+    "docs/下一里程碑任务清单.md",
+    "docs/开发任务清单 WBS.md",
+    "docs/验证文档.md",
+    "docs/evidence/app-T26-真机验收.txt.run-116289.tmp",
+    "docs/evidence/app-T26-真机验收.txt.failed-20261225-104652.txt",
+    "docs/技术方案与接口定义 v0.4.md",
+    "docs/AGENTS.md",
     "docs/evidence/app-stageB-states/07-connected-after-reconnect.json",
     "docs/evidence/app-stageB-states/06-reconnected-idle.json",
     "docs/evidence/app-stageB-states/04-disconnected-prompt.json",
@@ -200,26 +215,15 @@
     "docs/evidence/app-M3-after-cleanup-settings.png",
     "docs/evidence/app-M3-真机验收.txt.run-849579.tmp",
     "docs/evidence/app-M3-真机验收.txt.failed-20261223-141542.txt",
-    "docs/evidence/app-M3-真机验收.txt.run-847209.tmp",
-    "docs/evidence/app-M3-真机验收.txt.failed-20261223-141222.txt",
     "docs/evidence/app-M3-on-result.png",
-    "docs/evidence/app-M3-真机验收.txt.run-844857.tmp",
     "docs/evidence/app-M3-settings.png",
     "docs/evidence/app-M3-off-result.png",
     "docs/evidence/app-M3-off-detail.png",
     "docs/evidence/app-M3-home.png",
-    "docs/evidence/app-M3-privacy.png",
-    "docs/AGENTS.md",
     "docs/AGENTS.MD",
-    "docs/开发任务清单 WBS.md",
-    "docs/下一里程碑任务清单.md",
     "docs/T52-findImage-JS对象返回-接口设计.md",
-    "docs/evidence/app-M2-home-final.png",
-    "docs/evidence/app-M2-template-detail.png",
     "README.md",
     "spikes/t25-demo/README.md",
-    "docs/技术方案与接口定义 v0.4.md",
-    "docs/验证文档.md",
     "spikes/t23-demo/README.md",
     "spikes/t22-demo/README.md",
     "docs/QuickJS API桥_ 图色引擎详细设计_测试用例清单.md",

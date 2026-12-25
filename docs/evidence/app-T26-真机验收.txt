@@ -1,0 +1,96 @@
+== :app T26 真机验收（waitColor/waitMultiColor/waitImage 轮询、超时、可中断）==
+device: PPG-AN00 API 37
+wm size: Physical size: 1264x2800
+apk: app/build/outputs/apk/debug/app-debug.apk bytes=9522063 sha256=5bf7136fd5f6a958aeef4b8af91700c808baf8c272f481c8ca93efb9f5e06665
+[PASS] Manifest/版本核对通过：versionName=0.2.0-alpha、仅 SYSTEM_ALERT_WINDOW、无 INTERNET、WaitEngine 接口、isStopRequested、ScriptHost 17 项公开白名单、详情页停止入口、无 OpenCV/新依赖
+== core-image WaitEngine 真机探针（app_process 直接加载 core-image）==
+PASS: 默认 timeoutMs=5000
+PASS: 默认 pollMs=200
+PASS: stop 检查切片=50ms
+PASS: 命中返回值
+PASS: 命中 stats.hit=true/timedOut=false/stopped=false
+PASS: 命中 pollCount=1
+PASS: 命中 stats.timeoutMs/pollMs 记录
+PASS: 命中 elapsedMs>=0
+PASS: 命中 lastError=null
+PASS: 超时返回 null
+PASS: 超时 stats.timedOut=true/hit=false/stopped=false
+PASS: 超时 pollCount>=2 且未超过预期上限
+PASS: 超时 elapsedMs 覆盖 timeoutMs
+PASS: 超时 lastError=null
+PASS: 长 pollMs 超时返回 null
+PASS: 长 pollMs pollCount=1
+PASS: 短 pollMs pollCount>=3
+PASS: 短 pollMs 轮询次数多于长 pollMs
+PASS: 长 pollMs 实际等待约 timeoutMs
+PASS: 失败后命中返回值
+PASS: 失败后命中 pollCount=2
+PASS: lastError 记录失败错误码与消息
+PASS: 失败后命中 stats.hit=true
+PASS: 持续失败超时返回 null
+PASS: 持续失败 stats.timedOut=true
+PASS: 持续失败保留 lastError
+PASS: 持续失败 pollCount>=2
+PASS: 开始前 stop 返回 null
+PASS: 开始前 stop 不探测
+PASS: 开始前 stop stats.stopped=true/timedOut=false
+PASS: 开始前 stop elapsedMs 很小
+PASS: 等待期间 stop 返回 null
+PASS: 等待期间 stop stats.stopped=true/timedOut=false
+PASS: 等待期间 stop 快速返回（<900ms，远小于 3000ms）
+PASS: 等待期间 stop 后未继续轮询
+PASS: timeoutMs=-1 抛 IllegalArgumentException -> IllegalArgumentException: timeoutMs 不能为负数: -1
+PASS: pollMs=0 抛 IllegalArgumentException -> IllegalArgumentException: pollMs 必须大于 0: 0
+PASS: pollMs=-5 抛 IllegalArgumentException -> IllegalArgumentException: pollMs 必须大于 0: -5
+PASS: poll 异常向上传播 -> IllegalStateException: boom
+PASS: poll 异常后 pollCount=1
+PASS: poll 异常后 elapsedNanos>=0
+PASS: poll 异常后结束标记均为 false
+PASS: timeoutMs=0 仍探测一次并命中
+PASS: stats 复用重置 lastError/hit
+PASS: timeoutMs=0 未命中返回 null 且 timedOut=true
+PASS: stats 复用轮询计数重置
+CORE RESULT: ALL PASS (46 checks)
+[PASS] core-image WaitEngine 真机探针全部通过：命中/超时/pollMs 间隔/失败 lastError/stop 快速打断/参数校验/异常路径/stats 复用
+[settings] 检测到服务已开启，先关闭以保持初始状态
+[settings] list item ScriptLite: (252, 1239, 805, 1315)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=true
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[settings] bound: }
+[install] adb install -r app/build/outputs/apk/debug/app-debug.apk
+Performing Streamed Install
+Success
+[screenshot] docs/evidence/app-T26-privacy.png (450435 bytes)
+[PASS] 首次启动隐私门禁：显示隐私说明与权限清单，未同意前不进入主界面
+[screenshot] docs/evidence/app-T26-home.png (381615 bytes)
+[PASS] 同意隐私说明后进入主界面：底部四页导航保留
+[screenshot] docs/evidence/app-T26-off.png (470861 bytes)
+[PASS] 未开启服务：17 个公开 API 可见，waitColor/waitMultiColor/waitImage 合法参数抛 NOT_CONNECTED；非法 timeoutMs/pollMs/region/color/threshold/offset/algorithm 均按既有错误码可观测报错
+[settings] list item ScriptLite: (252, 1288, 805, 1364)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=false
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='com.scriptlite.app/com.scriptlite.a11y.ScriptAccessibilityService' accessibility_enabled='1'
+[settings] bound: Service[label=ScriptLite, feedbackType[FEEDBACK_GENERIC], capabilities=161, eventTypes=[TYPE_WINDOW_STATE_CHANGED, TYPE_WINDOW_CONTENT_CHANGED], notificationTimeout=100, requestA11yBtn=false]}
+[screenshot] docs/evidence/app-T26-settings.png (147324 bytes)
+[PASS] 经系统无障碍设置页开启 ScriptLite
+[pixel-block] uniform 12x12 at (16,200) color=#F5F7FB region=(18,202,6,6)
+[template] t26-btn.png crop=(60, 2565, 1204, 2740) size=1144x175 region=(30,2535,1204,235)
+[screenshot] docs/evidence/app-T26-main.png (374975 bytes)
+[PASS] waitColor/waitMultiColor 命中 (18,202)；waitImage 命中 (60,2565) score=0.9986，既有稳定/扩展字段与 wait stats 齐全
+[PASS] 超时返回 null；日志记录 outcome=timeout、pollCount、elapsedMs（覆盖 timeoutMs）、timeoutMs、pollMs、lastError=none
+[PASS] 轮询间隔生效：同为 900ms 超时，pollMs=50 轮询 3 次，pollMs=800 仅轮询 1 次，耗时分别约 1086/908ms
+[PASS] 已连接失败路径复用既有错误码：threshold 越界/偏移 >8/负 timeout INVALID_ARGUMENT、模板路径穿越 INVALID_ARGUMENT、未知模板 TEMPLATE_NOT_FOUND
+[screenshot] docs/evidence/app-T26-stop.png (305906 bytes)
+[PASS] 点击“停止脚本”后等待类 API 快速返回：1.76s 内结束（timeoutMs=8000），日志 outcome=stopped pollCount=5 elapsedMs=1797.5 远小于超时
+[settings] list item ScriptLite: (252, 1202, 805, 1278)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=true
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[settings] bound: }
+[screenshot] docs/evidence/app-T26-after-cleanup-settings.png (146929 bytes)
+[screenshot] docs/evidence/app-T26-home-final.png (412061 bytes)
+[PASS] 关闭服务并清理注入文件后：脚本页/模板页恢复空态，设备状态恢复初始
+[PASS] 已安装 APK 版本号为 0.2.0-alpha
+[crash] logcat -b crash 无本应用 FATAL 记录
+RESULT: ALL PASS

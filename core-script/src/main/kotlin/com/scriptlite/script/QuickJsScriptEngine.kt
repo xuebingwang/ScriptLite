@@ -80,6 +80,13 @@ class QuickJsScriptEngine(
     val isClosed: Boolean
         get() = closed.get() || quickJs.isClosed
 
+    /**
+     * 当前执行是否收到过 [stop] 信号（T26/T54：宿主阻塞/等待类 API 在轮询间隙检查后快速退出）。
+     * 每次新的求值开始时重置为 false。
+     */
+    val isStopRequested: Boolean
+        get() = stopRequested.get()
+
     val memoryUsedSize: Long
         get() = if (isClosed) 0L else quickJs.memoryUsage.memoryUsedSize
 
