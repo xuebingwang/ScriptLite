@@ -30,6 +30,7 @@ import com.scriptlite.image.PreparedTemplate
 import com.scriptlite.image.RegionLimitConfig
 import com.scriptlite.image.TemplateMatchConfig
 import com.scriptlite.script.QuickJsScriptEngine
+import com.scriptlite.script.ScriptApiWhitelist
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -87,55 +88,90 @@ class ScriptHost(
          * 结构化结果在此 `JSON.parse` 成标准 JS 对象/数组；错误信封统一 `throw new Error(...)`。
          */
         val PRELUDE: String = """
-            function __slDecode(raw) {
-                if (raw === null || raw === undefined) { return null; }
-                var obj = JSON.parse(raw);
-                if (obj && obj.__err) { throw new Error(obj.__err); }
-                return obj;
-            }
-            function __slWrapNode(node) {
-                if (node === null || node === undefined || typeof node !== "object") { return node; }
-                if (node.handleId !== undefined && node.handleId !== null) {
-                    node.refresh = function() {
-                        return __slWrapNode(__slDecode(__sl_resolveNode(node.handleId)));
-                    };
-                    node.isStale = function() { return __sl_isNodeStale(node.handleId); };
+            (function () {
+                var __sl = {};
+                __sl.log = __sl_log;
+                __sl.isConnected = __sl_isConnected;
+                __sl.screenSize = __sl_screenSize;
+                __sl.capture = __sl_capture;
+                __sl.findImage = __sl_findImage;
+                __sl.findImageJson = __sl_findImageJson;
+                __sl.findColor = __sl_findColor;
+                __sl.findMultiColor = __sl_findMultiColor;
+                __sl.findNodes = __sl_findNodes;
+                __sl.resolveNode = __sl_resolveNode;
+                __sl.isNodeStale = __sl_isNodeStale;
+                __sl.click = __sl_click;
+                __sl.swipe = __sl_swipe;
+                __sl.longPress = __sl_longPress;
+
+                function __slDecode(raw) {
+                    if (raw === null || raw === undefined) { return null; }
+                    var obj = JSON.parse(raw);
+                    if (obj && obj.__err) { throw new Error(obj.__err); }
+                    return obj;
                 }
-                return node;
-            }
-            function __slDecodeNodes(raw) {
-                var result = __slDecode(raw);
-                if (result && result.nodes) {
-                    for (var i = 0; i < result.nodes.length; i++) {
-                        result.nodes[i] = __slWrapNode(result.nodes[i]);
+                function __slWrapNode(node) {
+                    if (node === null || node === undefined || typeof node !== "object") { return node; }
+                    if (node.handleId !== undefined && node.handleId !== null) {
+                        node.refresh = function() {
+                            return __slWrapNode(__slDecode(__sl.resolveNode(node.handleId)));
+                        };
+                        node.isStale = function() { return __sl.isNodeStale(node.handleId); };
                     }
+                    return node;
                 }
-                return result;
-            }
-            function log() { return __sl_log.apply(null, arguments); }
-            function isConnected() { return __sl_isConnected(); }
-            function screenSize() { return __slDecode(__sl_screenSize()); }
-            function capture() { return __slDecode(__sl_capture()); }
-            function findImage(templateName, region, options) { return __slDecode(__sl_findImage(templateName, region, options)); }
-            function findColor(color, region, options) { return __slDecode(__sl_findColor(color, region, options)); }
-            function findMultiColor(firstColor, offsets, region, options) { return __slDecode(__sl_findMultiColor(firstColor, offsets, region, options)); }
-            function findNodes(selector) { return __slDecodeNodes(__sl_findNodes(selector)); }
-            function __slHandleId(handle) {
-                return (handle && typeof handle === "object") ? handle.handleId : handle;
-            }
-            function refreshNode(handle) { return __slWrapNode(__slDecode(__sl_resolveNode(__slHandleId(handle)))); }
-            function isNodeStale(handle) { return __sl_isNodeStale(__slHandleId(handle)); }
-            function findImageJson(templateName, region, options) {
-                var raw = __sl_findImageJson(templateName, region, options);
-                if (raw === null || raw === undefined) { return null; }
-                var obj = JSON.parse(raw);
-                if (obj && obj.__err) { throw new Error(obj.__err); }
-                return raw;
-            }
-            function click(x, y) { return __slDecode(__sl_click(x, y)); }
-            function swipe(x1, y1, x2, y2, durationMs) { return __slDecode(__sl_swipe(x1, y1, x2, y2, durationMs)); }
-            function longPress(x, y, durationMs) { return __slDecode(__sl_longPress(x, y, durationMs)); }
+                function __slDecodeNodes(raw) {
+                    var result = __slDecode(raw);
+                    if (result && result.nodes) {
+                        for (var i = 0; i < result.nodes.length; i++) {
+                            result.nodes[i] = __slWrapNode(result.nodes[i]);
+                        }
+                    }
+                    return result;
+                }
+                function __slHandleId(handle) {
+                    return (handle && typeof handle === "object") ? handle.handleId : handle;
+                }
+
+                globalThis.log = function() { return __sl.log.apply(null, arguments); };
+                globalThis.isConnected = function() { return __sl.isConnected(); };
+                globalThis.screenSize = function() { return __slDecode(__sl.screenSize()); };
+                globalThis.capture = function() { return __slDecode(__sl.capture()); };
+                globalThis.findImage = function(templateName, region, options) { return __slDecode(__sl.findImage(templateName, region, options)); };
+                globalThis.findColor = function(color, region, options) { return __slDecode(__sl.findColor(color, region, options)); };
+                globalThis.findMultiColor = function(firstColor, offsets, region, options) { return __slDecode(__sl.findMultiColor(firstColor, offsets, region, options)); };
+                globalThis.findNodes = function(selector) { return __slDecodeNodes(__sl.findNodes(selector)); };
+                globalThis.refreshNode = function(handle) { return __slWrapNode(__slDecode(__sl.resolveNode(__slHandleId(handle)))); };
+                globalThis.isNodeStale = function(handle) { return __sl.isNodeStale(__slHandleId(handle)); };
+                globalThis.findImageJson = function(templateName, region, options) {
+                    var raw = __sl.findImageJson(templateName, region, options);
+                    if (raw === null || raw === undefined) { return null; }
+                    var obj = JSON.parse(raw);
+                    if (obj && obj.__err) { throw new Error(obj.__err); }
+                    return raw;
+                };
+                globalThis.click = function(x, y) { return __slDecode(__sl.click(x, y)); };
+                globalThis.swipe = function(x1, y1, x2, y2, durationMs) { return __slDecode(__sl.swipe(x1, y1, x2, y2, durationMs)); };
+                globalThis.longPress = function(x, y, durationMs) { return __slDecode(__sl.longPress(x, y, durationMs)); };
+            })();
         """.trimIndent()
+
+        /** T53 脚本可见 API 白名单（公开 API）+ 仅宿主 prelude 使用的内部绑定。 */
+        val API_WHITELIST: ScriptApiWhitelist = ScriptApiWhitelist(
+            publicApis = linkedSetOf(
+                "log", "isConnected", "screenSize", "capture",
+                "findImage", "findImageJson", "findColor", "findMultiColor",
+                "findNodes", "refreshNode", "isNodeStale",
+                "click", "swipe", "longPress",
+            ),
+            internalBindings = linkedSetOf(
+                "__sl_log", "__sl_isConnected", "__sl_screenSize", "__sl_capture",
+                "__sl_findImage", "__sl_findImageJson", "__sl_findColor", "__sl_findMultiColor",
+                "__sl_findNodes", "__sl_resolveNode", "__sl_isNodeStale",
+                "__sl_click", "__sl_swipe", "__sl_longPress",
+            ),
+        )
     }
 
     private val pixelCache = PixelBufferCache()
@@ -159,8 +195,11 @@ class ScriptHost(
         runCatching { AccessibilityNodeSelector.clearHandles() }
     }
 
-    /** 注册宿主绑定（必须在 evaluate 之前调用）。 */
+    /** 注册宿主绑定（必须在 evaluate 之前调用；引擎必须配置与 [API_WHITELIST] 一致的沙箱白名单）。 */
     fun bind(engine: QuickJsScriptEngine) {
+        val whitelist = engine.apiWhitelist
+            ?: throw IllegalStateException("ScriptHost 需要使用配置了 API 白名单的 QuickJsScriptEngine")
+        require(whitelist == API_WHITELIST) { "ScriptHost 与引擎的脚本 API 白名单不一致" }
         engine.defineFunction("__sl_log") { args ->
             val message = args.joinToString(" ") { it?.toString() ?: "null" }
             onLog(message)

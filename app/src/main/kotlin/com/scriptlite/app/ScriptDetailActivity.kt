@@ -160,15 +160,20 @@ class ScriptDetailActivity : Activity() {
                 // 脚本求值必须在后台线程：quickjs-kt 的 evaluate 在调用者协程上下文执行，
                 // 而宿主绑定会等待投递到主线程的截图/手势回调，若在主线程求值会互相等待导致超时。
                 statusLine = withContext(Dispatchers.Default) {
-                    val engine = QuickJsScriptEngine(ScriptEngineConfig(evaluationTimeoutMillis = TIMEOUT_MS))
+                    val engine = QuickJsScriptEngine(
+                        ScriptEngineConfig(evaluationTimeoutMillis = TIMEOUT_MS),
+                        apiWhitelist = ScriptHost.API_WHITELIST,
+                    )
                     var beginError: String? = null
                     try {
                         // 1) 取一帧截图并复制为 PixelBuffer（服务未连接时立即返回错误，不阻塞）
                         beginError = host.begin()
-                        // 2) 注入宿主绑定 + JS 前导（把 __sl_* 包装成脚本可见 API）
+                        // 2) 注入宿主绑定 + JS 前导（把 __sl_* 包装成脚本可见 API，并隐藏内部绑定）
                         host.bind(engine)
                         engine.evaluateUnit(ScriptHost.PRELUDE, fileName = "prelude.js", timeoutMs = TIMEOUT_MS)
-                        // 3) 执行用户脚本
+                        // 3) 引擎层封存沙箱：移除内部绑定、拦截危险全局、校验公共 API 白名单
+                        engine.sealSandbox()
+                        // 4) 执行用户脚本
                         engine.evaluateUnit(runnableSource, fileName = file.name, timeoutMs = TIMEOUT_MS)
                         if (beginError == null) {
                             "状态：执行完成（超时上限 ${TIMEOUT_MS}ms）"

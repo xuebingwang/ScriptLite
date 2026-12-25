@@ -1,0 +1,15 @@
+== ScriptLite :app T53 Manifest / 沙箱白名单核对 ==
+apk: app/build/outputs/apk/debug/app-debug.apk
+
+PASS: versionName == 0.2.0-alpha -> 0.2.0-alpha
+PASS: application-label == ScriptLite -> application-label:'ScriptLite'
+PASS: 仅 SYSTEM_ALERT_WINDOW -> ["uses-permission: name='android.permission.SYSTEM_ALERT_WINDOW'"]
+PASS: badging 无 INTERNET -> ["uses-permission: name='android.permission.SYSTEM_ALERT_WINDOW'"]
+PASS: merged manifest 无 INTERNET 权限
+PASS: core-script 引擎层白名单（ScriptApiWhitelist / defineFunction 校验 / sealSandbox）
+PASS: defineFunction 签名保持兼容
+PASS: ScriptHost 声明公开 API 白名单（14 项）与内部绑定
+PASS: 脚本详情页用白名单引擎并封存沙箱
+PASS: 无 OpenCV / 新依赖（quickjs 仍为 1.1.4）
+PASS: app 复用既有 core 模块（未新增模块依赖）
+PASS: ScriptDetailActivity exported=false

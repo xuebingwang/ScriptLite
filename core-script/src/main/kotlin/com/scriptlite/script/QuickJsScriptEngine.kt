@@ -50,6 +50,12 @@ data class ScriptEngineConfig(
 class QuickJsScriptEngine(
     val config: ScriptEngineConfig = ScriptEngineConfig(),
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    /**
+     * T53 脚本 API 白名单。为非 `null` 时：`defineFunction` 只允许白名单内的函数名；
+     * 宿主需在完成绑定与 prelude 包装后调用 [sealSandbox] 封存全局。
+     * 为 `null` 保留给 `:spikes:*` 与内部引擎测试套件；正式产品宿主 `ScriptHost` 强制要求非空。
+     */
+    val apiWhitelist: ScriptApiWhitelist? = null,
 ) : Closeable {
 
     private val quickJs: QuickJs = try {
@@ -61,6 +67,8 @@ class QuickJsScriptEngine(
     private val closed = AtomicBoolean(false)
     private val stopRequested = AtomicBoolean(false)
     private val evaluationMutex = Mutex()
+    private val definedBindings = LinkedHashSet<String>()
+    private val sealed = AtomicBoolean(false)
 
     init {
         applyLimits(config.evaluationTimeoutMillis, config.memoryLimitBytes)
@@ -81,7 +89,53 @@ class QuickJsScriptEngine(
      */
     fun defineFunction(name: String, binding: (Array<Any?>) -> Any?) {
         checkOpen()
+        check(!sealed.get()) { "脚本沙箱已封存，不能再注入宿主函数: $name" }
+        require(name.isNotBlank()) { "函数名不能为空" }
+        apiWhitelist?.let { whitelist ->
+            require(whitelist.allowsBinding(name)) {
+                "脚本 API 不在白名单内: $name"
+            }
+        }
+        synchronized(definedBindings) { definedBindings += name }
         quickJs.function(name) { args -> binding(args) }
+    }
+
+    /**
+     * T53 封存沙箱（必须在宿主绑定与 prelude 包装完成后、执行用户脚本前调用）：
+     * - 移除全部不属于 `publicApis` 的宿主绑定（如 `__sl_*` 内部桥）；
+     * - 为 [ScriptApiWhitelist.blockedGlobals] 安装不可配置的访问拦截器（访问/写入即抛
+     *   `SANDBOX_BLOCKED`）；
+     * - 校验公共 API 均为函数且危险全局均被拦截，否则抛 [ScriptInternalException]。
+     */
+    suspend fun sealSandbox(): ScriptSandboxReport {
+        checkOpen()
+        val whitelist = apiWhitelist
+            ?: throw IllegalStateException("未配置脚本 API 白名单，无法封存沙箱")
+        check(sealed.compareAndSet(false, true)) { "脚本沙箱已封存" }
+        val hidden = synchronized(definedBindings) {
+            (definedBindings + whitelist.internalBindings)
+                .filter { !whitelist.isPublic(it) }
+                .distinct()
+        }
+        val blocked = whitelist.blockedGlobals.toList()
+        val public = whitelist.publicApis.toList()
+
+        evaluateUnit(
+            sandboxInstallScript(hidden, blocked),
+            fileName = "sandbox-seal.js",
+        )
+        val verified = evaluateString(
+            sandboxVerifyScript(hidden, blocked, public),
+            fileName = "sandbox-verify.js",
+        )
+        if (verified != "ok") {
+            throw ScriptInternalException("脚本沙箱校验失败: $verified")
+        }
+        return ScriptSandboxReport(
+            publicApis = public.size,
+            hiddenBindings = hidden.size,
+            blockedGlobals = blocked.size,
+        )
     }
 
     /** 执行 JS 并取 Int 结果。 */
@@ -178,6 +232,83 @@ class QuickJsScriptEngine(
                 )
             }
         }
+    }
+
+    private fun sandboxInstallScript(hidden: List<String>, blocked: List<String>): String {
+        val all = (hidden + blocked).distinct()
+        val namesJs = all.joinToString(",") { jsStringLiteral(it) }
+        return """
+            (function () {
+                var names = [$namesJs];
+                for (var i = 0; i < names.length; i++) {
+                    var n = names[i];
+                    try { delete globalThis[n]; } catch (e) {}
+                    try {
+                        Object.defineProperty(globalThis, n, (function (name) {
+                            return {
+                                get: function () {
+                                    throw new Error("SANDBOX_BLOCKED: 禁止访问 " + name + "（不在脚本 API 白名单内）");
+                                },
+                                set: function () {
+                                    throw new Error("SANDBOX_BLOCKED: 禁止写入 " + name + "（不在脚本 API 白名单内）");
+                                },
+                                enumerable: false,
+                                configurable: false
+                            };
+                        })(n));
+                    } catch (e2) {}
+                }
+            })();
+        """.trimIndent()
+    }
+
+    private fun sandboxVerifyScript(
+        hidden: List<String>,
+        blocked: List<String>,
+        public: List<String>,
+    ): String {
+        val hiddenJs = hidden.joinToString(",") { jsStringLiteral(it) }
+        val blockedJs = blocked.joinToString(",") { jsStringLiteral(it) }
+        val publicJs = public.joinToString(",") { jsStringLiteral(it) }
+        return """
+            (function () {
+                var denied = [$hiddenJs, $blockedJs];
+                for (var i = 0; i < denied.length; i++) {
+                    var name = denied[i];
+                    var ok = false;
+                    try {
+                        var value = globalThis[name];
+                    } catch (e) {
+                        ok = String(e && e.message ? e.message : e).indexOf("SANDBOX_BLOCKED:") === 0;
+                    }
+                    if (!ok) {
+                        throw new Error("SANDBOX_VERIFY_FAILED: 非白名单名字未被拦截 " + name);
+                    }
+                }
+                var pub = [$publicJs];
+                for (var k = 0; k < pub.length; k++) {
+                    if (typeof globalThis[pub[k]] !== "function") {
+                        throw new Error("SANDBOX_VERIFY_FAILED: 公共 API 缺失 " + pub[k]);
+                    }
+                }
+                return "ok";
+            })();
+        """.trimIndent()
+    }
+
+    private fun jsStringLiteral(value: String): String = buildString {
+        append('"')
+        for (c in value) {
+            when (c) {
+                '\\' -> append("\\\\")
+                '"' -> append("\\\"")
+                '\n' -> append("\\n")
+                '\r' -> append("\\r")
+                '\t' -> append("\\t")
+                else -> if (c.code < 0x20) append(String.format("\\u%04x", c.code)) else append(c)
+            }
+        }
+        append('"')
     }
 
     private fun applyLimits(timeoutMs: Long, memoryLimitBytes: Long) {

@@ -1,0 +1,34 @@
+== :app T53 真机验收（沙箱与白名单：不暴露文件系统/网络）==
+device: PPG-AN00 API 37
+wm size: Physical size: 1264x2800
+apk: app/build/outputs/apk/debug/app-debug.apk bytes=9501923 sha256=829c6dd073728fa97342bd91a8ad8fb2a117186379c164b6ae8ca55bf98453a6
+[PASS] Manifest/版本核对通过：versionName=0.2.0-alpha、仅 SYSTEM_ALERT_WINDOW、无 INTERNET、core-script 引擎层白名单/封箱接口、ScriptHost 14 项公开白名单、详情页封箱、无 OpenCV/新依赖
+[install] adb install -r app/build/outputs/apk/debug/app-debug.apk
+Performing Streamed Install
+Success
+[screenshot] docs/evidence/app-T53-privacy.png (444388 bytes)
+[PASS] 首次启动隐私门禁：显示隐私说明与权限清单，未同意前不进入主界面
+[screenshot] docs/evidence/app-T53-home.png (374624 bytes)
+[PASS] 同意隐私说明后进入主界面：底部四页导航保留
+[screenshot] docs/evidence/app-T53-sandbox-off.png (403500 bytes)
+[PASS] 未开启服务：引擎层白名单生效，14 个公开 API 可见，非白名单全局/文件/网络/内部桥访问均抛 SANDBOX_BLOCKED 可观测，未绑定 API 报 ReferenceError，脚本不崩溃且既有 API 错误语义保持
+[settings] list item ScriptLite: (252, 1233, 805, 1309)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=false
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='com.scriptlite.app/com.scriptlite.a11y.ScriptAccessibilityService' accessibility_enabled='1'
+[settings] bound: Service[label=ScriptLite, feedbackType[FEEDBACK_GENERIC], capabilities=161, eventTypes=[TYPE_WINDOW_STATE_CHANGED, TYPE_WINDOW_CONTENT_CHANGED], notificationTimeout=100, requestA11yBtn=false]}
+[screenshot] docs/evidence/app-T53-settings.png (141102 bytes)
+[PASS] 经系统无障碍设置页开启 ScriptLite
+[screenshot] docs/evidence/app-T53-sandbox-on.png (360358 bytes)
+[PASS] 开启服务后：白名单 API 正常可用（log/isConnected/screenSize 1264x2800/capture/findColor/findNodes 行为保持）；文件/网络与内部桥拦截持续；模板名 ../ 绝对路径 反斜杠均被拒 INVALID_ARGUMENT，无法读取 templates/ 之外路径
+[settings] list item ScriptLite: (252, 1222, 805, 1298)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=true
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[settings] bound: }
+[screenshot] docs/evidence/app-T53-after-cleanup-settings.png (141365 bytes)
+[screenshot] docs/evidence/app-T53-home-final.png (405393 bytes)
+[PASS] 关闭服务并清理注入文件后：脚本页/模板页恢复空态，设备状态恢复初始
+[PASS] 已安装 APK 版本号为 0.2.0-alpha
+[crash] logcat -b crash 无本应用 FATAL 记录
+RESULT: ALL PASS
