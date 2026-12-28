@@ -1,0 +1,16 @@
+== ScriptLite :app T31 Manifest / exists-waitExist 核对 ==
+apk: app/build/outputs/apk/debug/app-debug.apk
+
+PASS: versionName == 0.2.0-alpha -> 0.2.0-alpha
+PASS: application-label == ScriptLite -> application-label:'ScriptLite'
+PASS: 仅 SYSTEM_ALERT_WINDOW -> ["uses-permission: name='android.permission.SYSTEM_ALERT_WINDOW'"]
+PASS: badging 无 INTERNET -> ["uses-permission: name='android.permission.SYSTEM_ALERT_WINDOW'"]
+PASS: merged manifest 无 INTERNET 权限
+PASS: core-a11y 提供正式 exists 接口（NodeExistsResult / AccessibilityNodeSelector.exists） -> core-a11y/src/main/kotlin/com/scriptlite/a11y/AccessibilityNodeSelector.kt
+PASS: core-image WaitEngine 正式接口保留（T31 复用，不另写轮询） -> core-image/src/main/kotlin/com/scriptlite/image/WaitEngine.kt
+PASS: ScriptHost.waitExist 复用 WaitEngine.waitFor + Stop 信号
+PASS: ScriptHost PRELUDE/白名单同步 exists、waitExist
+PASS: core-script 边界未改动（defineFunction 签名不变，isStopRequested 可供等待中断）
+PASS: 无 OpenCV / 新依赖（quickjs 仍为 1.1.4）
+PASS: app 复用既有 core 模块（未新增模块依赖）
+PASS: ScriptDetailActivity exported=false

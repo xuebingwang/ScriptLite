@@ -1,0 +1,39 @@
+== :app T42 真机验收（可中断 sleep(ms)）==
+device: PPG-AN00 API 37
+wm size: Physical size: 1264x2800
+apk: app/build/outputs/apk/debug/app-debug.apk bytes=9536411 sha256=e1384e7378f2a8650102c1e64d8a3cfa997b78d4878da6f214316d99e381c091
+[PASS] Manifest/版本核对通过：versionName=0.2.0-alpha、仅 SYSTEM_ALERT_WINDOW、无 INTERNET、WaitEngine sleep 与 waitFor 共用 50ms stop 分片、ScriptHost 复用 WaitEngine/stop 信号、20 项公开白名单同步、无自检页/新依赖
+[install] adb install -r app/build/outputs/apk/debug/app-debug.apk
+Performing Streamed Install
+Success
+[screenshot] docs/evidence/app-T42-privacy.png (450539 bytes)
+[PASS] 首次启动隐私门禁：显示隐私说明与权限清单，未同意前不进入主界面
+[screenshot] docs/evidence/app-T42-home.png (382187 bytes)
+[PASS] 同意隐私说明后进入主界面：底部四页导航保留
+[screenshot] docs/evidence/app-T42-off.png (308752 bytes)
+[PASS] 未开启无障碍服务：sleep 不依赖连接，sleep(220) 正常到点返回（脚本观测 222ms，宿主日志 outcome=done elapsedMs=220.5）；返回值为 undefined
+[settings] list item ScriptLite: (252, 1224, 805, 1300)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=false
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='com.scriptlite.app/com.scriptlite.a11y.ScriptAccessibilityService' accessibility_enabled='1'
+[settings] bound: Service[label=ScriptLite, feedbackType[FEEDBACK_GENERIC], capabilities=161, eventTypes=[TYPE_WINDOW_STATE_CHANGED, TYPE_WINDOW_CONTENT_CHANGED], notificationTimeout=100, requestA11yBtn=false]}
+[screenshot] docs/evidence/app-T42-settings.png (149026 bytes)
+[PASS] 经系统无障碍设置页开启 ScriptLite
+[screenshot] docs/evidence/app-T42-main.png (406720 bytes)
+[PASS] 正常 sleep 到点返回：sleep(0) 立即返回（宿主 elapsedMs=0.0）、sleep(600) 脚本观测 603ms（宿主 elapsedMs=601.5），返回值均为 undefined（void）
+[PASS] 非法参数全部可观测：缺失/null/字符串/小数/布尔/NaN/Infinity/对象均 INVALID_ARGUMENT(ms 需要有限整数)，负数 -1 与超大值 3600001/1e15 明确拒绝（上限 3600000ms），错误不中断脚本
+[screenshot] docs/evidence/app-T42-stop.png (244663 bytes)
+[PASS] 点击“停止脚本”快速打断 sleep(8000)：请求 8000ms，宿主日志 outcome=stopped elapsedMs=1854.8（点击停止后 1.78s 内结束），远小于 8000ms；停止后不再产生延迟日志/后台输出
+[screenshot] docs/evidence/app-T42-after-stop.png (276992 bytes)
+[PASS] 脚本结束后的行为：停止的脚本已结束且无残留输出；再次执行新脚本时 stop 状态重置，sleep(250) 正常到点返回（脚本观测 252ms，宿主 elapsedMs=250.8）
+[settings] list item ScriptLite: (252, 1216, 805, 1292)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=true
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[settings] bound: }
+[screenshot] docs/evidence/app-T42-after-cleanup-settings.png (150296 bytes)
+[screenshot] docs/evidence/app-T42-home-final.png (415538 bytes)
+[PASS] 关闭服务并清理注入文件后：脚本页/模板页恢复空态，设备状态恢复初始
+[PASS] 已安装 APK 版本号为 0.2.0-alpha
+[crash] logcat -b crash 无本应用 FATAL 记录
+RESULT: ALL PASS

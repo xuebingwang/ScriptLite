@@ -78,10 +78,33 @@ object WaitEngine {
     /** 等待/检测停止信号的最大时间片（50ms，对齐 T54 的 50~200ms 检查要求）。 */
     const val STOP_CHECK_SLICE_MS: Long = 50L
 
+    /** T42 `sleep(ms)` 允许的最大时长（1 小时，拒绝超大/溢出值）。 */
+    const val MAX_SLEEP_MS: Long = 3_600_000L
+
     /** 校验等待参数：超时不能为负，轮询间隔必须为正。 */
     fun validateParameters(timeoutMs: Long, pollMs: Long) {
         require(timeoutMs >= 0L) { "timeoutMs 不能为负数: $timeoutMs" }
         require(pollMs > 0L) { "pollMs 必须大于 0: $pollMs" }
+    }
+
+    /** 校验 T42 sleep 时长：不能为负，且不超过 [MAX_SLEEP_MS]。 */
+    fun validateSleepMs(ms: Long) {
+        require(ms >= 0L) { "sleep ms 不能为负数: $ms" }
+        require(ms <= MAX_SLEEP_MS) { "sleep ms 不能超过 ${MAX_SLEEP_MS}ms: $ms" }
+    }
+
+    /**
+     * T42 可中断延时：复用 [waitFor] 内部同一套 50ms 分片与 [Thread.sleep] 实现，
+     * 不另写轮询/睡眠循环；每片前检查 [stopRequested]，stop 或线程中断时提前返回。
+     *
+     * @param ms 延时毫秒（`0` 表示只检查一次停止信号立即返回，最大 [MAX_SLEEP_MS]）；
+     *   非法抛 [IllegalArgumentException]（由 ScriptHost 转成既有 `INVALID_ARGUMENT` 错误信封）
+     * @param stopRequested 停止信号检查（每 50ms 一片）
+     * @return `true` 到点完成；`false` 被 stop 或线程中断打断
+     */
+    fun sleepInterruptible(ms: Long, stopRequested: () -> Boolean = { false }): Boolean {
+        validateSleepMs(ms)
+        return sleepInterruptibly(millisToNanos(ms), stopRequested)
     }
 
     /**

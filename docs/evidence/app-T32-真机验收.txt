@@ -1,0 +1,35 @@
+== :app T32 真机验收（节点 click / setText）==
+device: PPG-AN00 API 37
+wm size: Physical size: 1264x2800
+apk: app/build/outputs/apk/debug/app-debug.apk bytes=9533815 sha256=324be4a2ec77cfc880276226587bf32ea723536cd3e969cdcb489d6cae634d57
+[PASS] Manifest/版本核对通过：versionName=0.2.0-alpha、仅 SYSTEM_ALERT_WINDOW、无 INTERNET、core-a11y 正式 click/setText 与错误码、ScriptHost 包装/绑定同步、无自检页、无新依赖
+[install] adb install -r app/build/outputs/apk/debug/app-debug.apk
+Performing Streamed Install
+Success
+[screenshot] docs/evidence/app-T32-privacy.png (450059 bytes)
+[PASS] 首次启动隐私门禁：显示隐私说明与权限清单，未同意前不进入主界面
+[screenshot] docs/evidence/app-T32-home.png (380263 bytes)
+[PASS] 同意隐私说明后进入主界面：底部四页导航保留
+[screenshot] docs/evidence/app-T32-off.png (276086 bytes)
+[PASS] 未开启服务：既有 findNodes 语义保持不变（NOT_CONNECTED）
+[settings] list item ScriptLite: (252, 1281, 805, 1357)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=false
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='com.scriptlite.app/com.scriptlite.a11y.ScriptAccessibilityService' accessibility_enabled='1'
+[settings] bound: Service[label=ScriptLite, feedbackType[FEEDBACK_GENERIC], capabilities=161, eventTypes=[TYPE_WINDOW_STATE_CHANGED, TYPE_WINDOW_CONTENT_CHANGED], notificationTimeout=100, requestA11yBtn=false]}
+[screenshot] docs/evidence/app-T32-settings.png (145700 bytes)
+[PASS] 经系统无障碍设置页开启 ScriptLite
+[screenshot] docs/evidence/app-T32-settings-search.png (242954 bytes)
+[screenshot] docs/evidence/app-T32-main.png (442065 bytes)
+[PASS] 节点句柄迭代失效：活动窗口由 ScriptLite 切到系统设置后，旧 handle 的 click()/setText() 均抛 NODE_STALE、isStale()=true；selectors/handles 与 T30 语义一致
+[PASS] node.click() 生效：设置页蓝牙 dashboard_tile 节点句柄 handleId=7 走 performAction(ACTION_CLICK) 成功（fallback=false），真实跳转到系统蓝牙设置页；随后“向上导航”节点 click() 返回设置根页
+[PASS] node.setText() 生效：设置页搜索框 AutoCompleteTextView editable=true，setText('ScriptLiteT32') 后真实打开搜索结果页并显示 ScriptLiteT32，refresh() 文本一致且节点存活；再 setText('T32-OK') 文本更新为 T32-OK
+[PASS] setText 失败可观测：不可编辑节点抛 NODE_NOT_EDITABLE（原因含 editable=false/enabled/className）；缺参/数字/null 与非法 handleId 的 click/setText 均抛 INVALID_ARGUMENT
+[PASS] click 回退路径可观测：不可点击 SearchView 节点 ACTION_CLICK 返回 false 后按 bounds 中心走 T13 坐标点击回退，method=gesture_click fallback=true 且 fallbackReason 记录 performAction 失败原因
+[screenshot] docs/evidence/app-T32-disconnect.png (379467 bytes)
+[PASS] 运行中真实断开服务（enabled_accessibility_services='' accessibility_enabled=0）后：waitExist 超时返回 null（3501ms），已持有 handle 的 click()/setText() 均抛 NOT_CONNECTED 并记录 node action failure
+[screenshot] docs/evidence/app-T32-home-final.png (410923 bytes)
+[PASS] 清理注入文件并保持无障碍服务关闭后：脚本页/模板页恢复空态，设备状态恢复初始
+[PASS] 已安装 APK 版本号为 0.2.0-alpha
+[crash] logcat -b crash 无本应用 FATAL 记录
+RESULT: ALL PASS

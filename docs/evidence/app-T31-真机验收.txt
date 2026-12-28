@@ -1,0 +1,44 @@
+== :app T31 真机验收（exists / waitExist）==
+device: PPG-AN00 API 37
+wm size: Physical size: 1264x2800
+apk: app/build/outputs/apk/debug/app-debug.apk bytes=9533815 sha256=324be4a2ec77cfc880276226587bf32ea723536cd3e969cdcb489d6cae634d57
+[PASS] Manifest/版本核对通过：versionName=0.2.0-alpha、仅 SYSTEM_ALERT_WINDOW、无 INTERNET、core-a11y exists 正式接口、ScriptHost 复用 WaitEngine 与 stop 信号、白名单同步、无新依赖
+[settings] 检测到服务已开启，先关闭以保持初始状态
+[settings] list item ScriptLite: (252, 1239, 805, 1315)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=true
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[settings] bound: }
+[install] adb install -r app/build/outputs/apk/debug/app-debug.apk
+Performing Streamed Install
+Success
+[screenshot] docs/evidence/app-T31-privacy.png (444408 bytes)
+[PASS] 首次启动隐私门禁：显示隐私说明与权限清单，未同意前不进入主界面
+[screenshot] docs/evidence/app-T31-home.png (374429 bytes)
+[PASS] 同意隐私说明后进入主界面：底部四页导航保留
+[screenshot] docs/evidence/app-T31-off.png (363586 bytes)
+[PASS] 未开启服务：exists / waitExist 任意选择器均抛 NOT_CONNECTED（连接检查优先）
+[settings] list item ScriptLite: (252, 1250, 805, 1326)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=false
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='com.scriptlite.app/com.scriptlite.a11y.ScriptAccessibilityService' accessibility_enabled='1'
+[settings] bound: Service[label=ScriptLite, feedbackType[FEEDBACK_GENERIC], capabilities=161, eventTypes=[TYPE_WINDOW_STATE_CHANGED, TYPE_WINDOW_CONTENT_CHANGED], notificationTimeout=100, requestA11yBtn=false]}
+[screenshot] docs/evidence/app-T31-settings.png (141081 bytes)
+[PASS] 经系统无障碍设置页开启 ScriptLite
+[screenshot] docs/evidence/app-T31-main.png (434013 bytes)
+[PASS] exists 命中 true / 未命中 false（不抛 NODE_NOT_FOUND）；空选择器/非法字段/非法选项分别抛 EMPTY_SELECTOR/INVALID_SELECTOR/INVALID_ARGUMENT；findNodes 未命中仍抛 NODE_NOT_FOUND 可区分
+[PASS] waitExist 命中返回节点（handleId=1，text=执行脚本，含 .refresh/.click/.isStale=false）与 wait 统计 outcome=hit pollCount=1；options 对象形式同样命中
+[PASS] waitExist 超时返回 null：timeoutMs=400 观测耗时 402ms/402ms，日志 outcome=timeout pollCount(pollMs=100)=4 > pollCount(pollMs=300)=2，lastError=none；非法 timeoutMs/pollMs 全部抛 INVALID_ARGUMENT
+[screenshot] docs/evidence/app-T31-stop.png (262650 bytes)
+[PASS] 点击“停止脚本”后 waitExist 快速返回：1.76s 内结束（timeoutMs=8000），日志 outcome=stopped pollCount=18 elapsedMs=1825.5 远小于超时
+[settings] list item ScriptLite: (252, 1213, 805, 1289)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=true
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[settings] bound: }
+[screenshot] docs/evidence/app-T31-after-cleanup-settings.png (141225 bytes)
+[screenshot] docs/evidence/app-T31-home-final.png (405205 bytes)
+[PASS] 关闭服务并清理注入文件后：脚本页/模板页恢复空态，设备状态恢复初始
+[PASS] 已安装 APK 版本号为 0.2.0-alpha
+[crash] logcat -b crash 无本应用 FATAL 记录
+RESULT: ALL PASS

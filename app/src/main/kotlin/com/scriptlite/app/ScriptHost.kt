@@ -3,14 +3,20 @@ package com.scriptlite.app
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.graphics.Rect
+import com.scriptlite.a11y.AccessibilityErrorCode
 import com.scriptlite.a11y.AccessibilityGestureExecutor
 import com.scriptlite.a11y.AccessibilityNodeSelector
 import com.scriptlite.a11y.AccessibilityNodeSnapshot
 import com.scriptlite.a11y.GestureOutcome
 import com.scriptlite.a11y.GestureRequest
+import com.scriptlite.a11y.NodeActionResult
+import com.scriptlite.a11y.NodeExistsResult
 import com.scriptlite.a11y.NodeFindResult
 import com.scriptlite.a11y.NodeHandleResolution
 import com.scriptlite.a11y.NodeReadLimits
+import com.scriptlite.a11y.NodeSelector
+import com.scriptlite.a11y.NodeSelectorParseResult
+import com.scriptlite.a11y.NodeSelectorParser
 import com.scriptlite.a11y.ScreenshotCache
 import com.scriptlite.a11y.ScreenshotCacheResult
 import com.scriptlite.a11y.ScriptAccessibilityService
@@ -107,9 +113,14 @@ class ScriptHost(
                 __sl.findNodes = __sl_findNodes;
                 __sl.resolveNode = __sl_resolveNode;
                 __sl.isNodeStale = __sl_isNodeStale;
+                __sl.exists = __sl_exists;
+                __sl.waitExist = __sl_waitExist;
+                __sl.nodeClick = __sl_nodeClick;
+                __sl.nodeSetText = __sl_nodeSetText;
                 __sl.click = __sl_click;
                 __sl.swipe = __sl_swipe;
                 __sl.longPress = __sl_longPress;
+                __sl.sleep = __sl_sleep;
 
                 function __slDecode(raw) {
                     if (raw === null || raw === undefined) { return null; }
@@ -124,6 +135,12 @@ class ScriptHost(
                             return __slWrapNode(__slDecode(__sl.resolveNode(node.handleId)));
                         };
                         node.isStale = function() { return __sl.isNodeStale(node.handleId); };
+                        node.click = function() {
+                            return __slDecode(__sl.nodeClick(node.handleId));
+                        };
+                        node.setText = function(text) {
+                            return __slDecode(__sl.nodeSetText(node.handleId, text));
+                        };
                     }
                     return node;
                 }
@@ -153,6 +170,15 @@ class ScriptHost(
                 globalThis.findNodes = function(selector) { return __slDecodeNodes(__sl.findNodes(selector)); };
                 globalThis.refreshNode = function(handle) { return __slWrapNode(__slDecode(__sl.resolveNode(__slHandleId(handle)))); };
                 globalThis.isNodeStale = function(handle) { return __sl.isNodeStale(__slHandleId(handle)); };
+                globalThis.exists = function(selector) {
+                    var result = __slDecode(__sl.exists(selector));
+                    return !!(result && result.exists);
+                };
+                globalThis.waitExist = function(selector, timeoutMs, pollMs) {
+                    var raw = __sl.waitExist(selector, timeoutMs, pollMs);
+                    if (raw === null || raw === undefined) { return null; }
+                    return __slWrapNode(__slDecode(raw));
+                };
                 globalThis.findImageJson = function(templateName, region, options) {
                     var raw = __sl.findImageJson(templateName, region, options);
                     if (raw === null || raw === undefined) { return null; }
@@ -163,6 +189,7 @@ class ScriptHost(
                 globalThis.click = function(x, y) { return __slDecode(__sl.click(x, y)); };
                 globalThis.swipe = function(x1, y1, x2, y2, durationMs) { return __slDecode(__sl.swipe(x1, y1, x2, y2, durationMs)); };
                 globalThis.longPress = function(x, y, durationMs) { return __slDecode(__sl.longPress(x, y, durationMs)); };
+                globalThis.sleep = function(ms) { __slDecode(__sl.sleep(ms)); };
             })();
         """.trimIndent()
 
@@ -173,14 +200,16 @@ class ScriptHost(
                 "findImage", "findImageJson", "findColor", "findMultiColor",
                 "waitColor", "waitMultiColor", "waitImage",
                 "findNodes", "refreshNode", "isNodeStale",
-                "click", "swipe", "longPress",
+                "exists", "waitExist",
+                "click", "swipe", "longPress", "sleep",
             ),
             internalBindings = linkedSetOf(
                 "__sl_log", "__sl_isConnected", "__sl_screenSize", "__sl_capture",
                 "__sl_findImage", "__sl_findImageJson", "__sl_findColor", "__sl_findMultiColor",
                 "__sl_waitColor", "__sl_waitMultiColor", "__sl_waitImage",
                 "__sl_findNodes", "__sl_resolveNode", "__sl_isNodeStale",
-                "__sl_click", "__sl_swipe", "__sl_longPress",
+                "__sl_exists", "__sl_waitExist", "__sl_nodeClick", "__sl_nodeSetText",
+                "__sl_click", "__sl_swipe", "__sl_longPress", "__sl_sleep",
             ),
         )
     }
@@ -188,7 +217,7 @@ class ScriptHost(
     private val pixelCache = PixelBufferCache()
     private val templates = HashMap<String, PreparedTemplate>()
 
-    /** 当前引擎的停止信号（T26/T54：等待类 API 在每次轮询前与 50ms 等待切片内检查）。 */
+    /** 当前引擎的停止信号（T26/T42/T54：等待与 sleep 类 API 在每次轮询前与 50ms 分片内检查）。 */
     @Volatile
     private var stopSignal: () -> Boolean = { false }
 
@@ -201,8 +230,9 @@ class ScriptHost(
         captureBlocking()[ERR_KEY] as? String
     }
 
-    /** 脚本执行后释放像素缓存、模板缓存、截图缓存与全部节点句柄。 */
+    /** 脚本执行后释放像素缓存、模板缓存、截图缓存与全部节点句柄，并清除本轮 stop 信号绑定。 */
     fun end() {
+        stopSignal = { false }
         buffer = null
         templates.clear()
         runCatching { pixelCache.invalidate() }
@@ -318,6 +348,16 @@ class ScriptHost(
         engine.defineFunction("__sl_resolveNode") { args -> encode(resolveNode(args.getOrNull(0))) }
 
         engine.defineFunction("__sl_isNodeStale") { args -> isNodeStale(args.getOrNull(0)) }
+
+        engine.defineFunction("__sl_exists") { args -> encode(exists(asMap(args.getOrNull(0)))) }
+
+        engine.defineFunction("__sl_waitExist") { args -> encode(waitExist(args)) }
+
+        engine.defineFunction("__sl_nodeClick") { args -> encode(nodeClick(args.getOrNull(0))) }
+
+        engine.defineFunction("__sl_nodeSetText") { args -> encode(nodeSetText(args.getOrNull(0), args.getOrNull(1))) }
+
+        engine.defineFunction("__sl_sleep") { args -> encode(sleep(args.getOrNull(0))) }
     }
 
     // ------------------------------------------------------------------
@@ -906,10 +946,7 @@ class ScriptHost(
             return err("NOT_CONNECTED", "无障碍服务未连接，无法读取节点")
         }
         return try {
-            val limits = NodeReadLimits(
-                maxDepth = nodeOptionInt(selector, "maxDepth") ?: NodeReadLimits.DEFAULT_MAX_DEPTH,
-                maxNodes = nodeOptionInt(selector, "maxNodes") ?: NodeReadLimits.DEFAULT_MAX_NODES,
-            )
+            val limits = nodeLimits(selector)
             val maxResults = (nodeOptionInt(selector, "maxResults") ?: NODE_MAX_RESULTS)
                 .coerceIn(1, NODE_MAX_RESULTS_CAP)
             when (val result = AccessibilityNodeSelector.find(selector, limits, maxResults)) {
@@ -935,6 +972,11 @@ class ScriptHost(
             err("NODE_READ_FAILED", t.message ?: "节点读取失败")
         }
     }
+
+    private fun nodeLimits(selector: Map<*, *>?): NodeReadLimits = NodeReadLimits(
+        maxDepth = nodeOptionInt(selector, "maxDepth") ?: NodeReadLimits.DEFAULT_MAX_DEPTH,
+        maxNodes = nodeOptionInt(selector, "maxNodes") ?: NodeReadLimits.DEFAULT_MAX_NODES,
+    )
 
     private fun nodeOptionInt(selector: Map<*, *>?, key: String): Int? {
         if (selector == null || !selector.containsKey(key)) return null
@@ -963,6 +1005,261 @@ class ScriptHost(
         return AccessibilityNodeSelector.resolveHandle(handleId) !is NodeHandleResolution.Alive
     }
 
+    /**
+     * T31 节点存在判断：复用 T30 [AccessibilityNodeSelector.exists] 与选择器解析。
+     * 未匹配返回 `exists=false`（不写 lastError）；未连接/空选择器/非法字段/选项非法抛既有错误码。
+     */
+    private fun exists(selector: Map<*, *>?): Map<String, Any?> {
+        if (!ScriptAccessibilityService.isConnected) {
+            return err("NOT_CONNECTED", "无障碍服务未连接，无法判断节点是否存在")
+        }
+        return try {
+            val limits = nodeLimits(selector)
+            when (val result = AccessibilityNodeSelector.exists(selector, limits)) {
+                is NodeExistsResult.Success -> linkedMapOf(
+                    "ok" to true,
+                    "exists" to result.exists,
+                    "nodeCount" to result.stats.nodeCount,
+                    "truncated" to result.stats.truncated,
+                    "maxDepthReached" to result.stats.maxDepthReached,
+                    "maxDepth" to result.stats.maxDepth,
+                    "maxNodes" to result.stats.maxNodes,
+                    "elapsedMs" to result.stats.elapsedMs,
+                )
+                is NodeExistsResult.Failure -> err(result.errorCode.name, result.message)
+            }
+        } catch (e: IllegalArgumentException) {
+            err("INVALID_ARGUMENT", e.message ?: "节点存在查询参数非法")
+        } catch (t: Throwable) {
+            err("NODE_READ_FAILED", t.message ?: "节点存在查询失败")
+        }
+    }
+
+    /**
+     * T31 等待节点存在：复用 T30 选择器与 T26 [WaitEngine] 轮询/停止检查（不另写轮询循环）。
+     * `waitExist(selector, timeoutMs?, pollMs?)`（`timeoutMs` 也可传 `{timeoutMs, pollMs}` 选项对象）。
+     * 命中返回带句柄的节点对象（附 `wait` 统计）与 `waitExist outcome=hit` 日志；超时/stop 返回 `null`；
+     * 未连接/空选择器/非法字段/非法等待参数按既有错误信封抛出。
+     */
+    private fun waitExist(args: Array<Any?>): Map<String, Any?>? {
+        if (!ScriptAccessibilityService.isConnected) {
+            return err("NOT_CONNECTED", "无障碍服务未连接，无法等待节点存在")
+        }
+        val rawSelector = asMap(args.getOrNull(0))
+        val selector = when (val parsed = NodeSelectorParser.parse(rawSelector)) {
+            is NodeSelectorParseResult.Error -> return err(parsed.errorCode.name, parsed.message)
+            is NodeSelectorParseResult.Ok -> parsed.selector
+        }
+        val limits = try {
+            nodeLimits(rawSelector)
+        } catch (e: IllegalArgumentException) {
+            return err("INVALID_ARGUMENT", e.message ?: "节点读取参数非法")
+        }
+        val waitOptions = try {
+            parseWaitExistOptions(args.getOrNull(1), args.getOrNull(2))
+        } catch (e: WaitAbort) {
+            return err(e.code, e.message ?: "等待参数非法")
+        }
+        val stats = WaitStats()
+        val hit = executeWaitNode(selector, limits, waitOptions, stats) ?: return null
+        return withWaitStats(hit, stats)
+    }
+
+    private fun parseWaitExistOptions(arg1: Any?, arg2: Any?): WaitOptions {
+        val timeoutMs: Long
+        val pollMs: Long
+        if (arg1 is Map<*, *>) {
+            timeoutMs = parseWaitLongOption(arg1, "timeoutMs") ?: WaitEngine.DEFAULT_TIMEOUT_MS
+            pollMs = parseWaitLongOption(arg1, "pollMs") ?: WaitEngine.DEFAULT_POLL_MS
+        } else {
+            timeoutMs = if (arg1 == null) WaitEngine.DEFAULT_TIMEOUT_MS else parseWaitPositional(arg1, "timeoutMs")
+            pollMs = if (arg2 == null) WaitEngine.DEFAULT_POLL_MS else parseWaitPositional(arg2, "pollMs")
+        }
+        try {
+            WaitEngine.validateParameters(timeoutMs, pollMs)
+        } catch (e: IllegalArgumentException) {
+            throw WaitAbort("INVALID_ARGUMENT", e.message ?: "等待参数非法")
+        }
+        return WaitOptions(timeoutMs, pollMs)
+    }
+
+    private fun parseWaitPositional(raw: Any?, key: String): Long {
+        val value = (raw as? Number)?.toDouble()
+            ?: throw WaitAbort("INVALID_ARGUMENT", "$key 需要有限整数")
+        if (!value.isFinite() || value != Math.rint(value) ||
+            value < Long.MIN_VALUE.toDouble() || value > Long.MAX_VALUE.toDouble()
+        ) {
+            throw WaitAbort("INVALID_ARGUMENT", "$key 需要有限整数")
+        }
+        return value.toLong()
+    }
+
+    private fun executeWaitNode(
+        selector: NodeSelector,
+        limits: NodeReadLimits,
+        options: WaitOptions,
+        stats: WaitStats,
+    ): Map<String, Any?>? {
+        val result = try {
+            WaitEngine.waitFor<Map<String, Any?>>(
+                timeoutMs = options.timeoutMs,
+                pollMs = options.pollMs,
+                stopRequested = { stopSignal() },
+                stats = stats,
+                poll = {
+                    when (val check = AccessibilityNodeSelector.exists(selector, limits)) {
+                        is NodeExistsResult.Failure ->
+                            WaitPoll.Failed(check.errorCode.name, check.message)
+                        is NodeExistsResult.Success -> {
+                            if (!check.exists) {
+                                WaitPoll.Miss
+                            } else {
+                                when (val found = AccessibilityNodeSelector.find(selector, limits, 1)) {
+                                    is NodeFindResult.Success -> {
+                                        val handle = found.handles.firstOrNull()
+                                        if (handle == null) {
+                                            WaitPoll.Miss
+                                        } else {
+                                            WaitPoll.Hit(nodeObject(handle.snapshot, handle.handleId, handle.locator.path))
+                                        }
+                                    }
+                                    is NodeFindResult.Failure -> {
+                                        if (found.errorCode == AccessibilityErrorCode.NODE_NOT_FOUND) {
+                                            WaitPoll.Miss
+                                        } else {
+                                            WaitPoll.Failed(found.errorCode.name, found.message)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+            )
+        } catch (e: WaitAbort) {
+            stats.lastError = "${e.code}: ${e.message ?: "等待参数非法"}"
+            logWaitExist(stats, null)
+            return err(e.code, e.message ?: "等待参数非法")
+        } catch (e: IllegalArgumentException) {
+            val message = e.message ?: "等待参数非法"
+            stats.lastError = "INVALID_ARGUMENT: $message"
+            logWaitExist(stats, null)
+            return err("INVALID_ARGUMENT", message)
+        }
+        logWaitExist(stats, result)
+        return result
+    }
+
+    private fun logWaitExist(stats: WaitStats, hit: Map<String, Any?>?) {
+        val outcome = when {
+            stats.hit -> "hit"
+            stats.stopped -> "stopped"
+            stats.timedOut -> "timeout"
+            else -> "error"
+        }
+        val resultInfo = hit?.let {
+            " handleId=${it["handleId"]} text=${it["text"]}"
+        } ?: ""
+        val elapsed = String.format(java.util.Locale.US, "%.1f", stats.elapsedMs)
+        onLog(
+            "waitExist outcome=$outcome pollCount=${stats.pollCount} elapsedMs=$elapsed " +
+                "timeoutMs=${stats.timeoutMs} pollMs=${stats.pollMs} " +
+                "lastError=${stats.lastError ?: "none"}$resultInfo",
+        )
+    }
+
+    /**
+     * T42 可中断延时：参数校验后委托 `core-image` [WaitEngine.sleepInterruptible]（复用 T26/T54 的 50ms
+     * stop 检查切片，不另写睡眠/轮询逻辑）。正常到点返回（`outcome=done`）；stop 打断提前返回
+     * （`outcome=stopped`，宿主不抛异常，与等待类 API 一致）；非法参数（缺失/负数/非整数/字符串/null/
+     * 超大值）经既有 `INVALID_ARGUMENT` 错误信封抛出。
+     */
+    private fun sleep(rawMs: Any?): Map<String, Any?> {
+        val ms = try {
+            val value = parseWaitPositional(rawMs, "ms")
+            WaitEngine.validateSleepMs(value)
+            value
+        } catch (e: WaitAbort) {
+            val message = e.message ?: "sleep 参数非法"
+            onLog("sleep outcome=invalid error=${e.code}: $message")
+            return err(e.code, message)
+        } catch (e: IllegalArgumentException) {
+            val message = e.message ?: "sleep 参数非法"
+            onLog("sleep outcome=invalid error=INVALID_ARGUMENT: $message")
+            return err("INVALID_ARGUMENT", message)
+        }
+        val startNanos = System.nanoTime()
+        val completed = WaitEngine.sleepInterruptible(ms) { stopSignal() }
+        val elapsedMs = (System.nanoTime() - startNanos) / 1_000_000.0
+        val outcome = if (completed) "done" else "stopped"
+        val elapsed = String.format(java.util.Locale.US, "%.1f", elapsedMs)
+        onLog("sleep outcome=$outcome requestedMs=$ms elapsedMs=$elapsed")
+        return linkedMapOf(
+            "ok" to true,
+            "requestedMs" to ms,
+            "elapsedMs" to elapsedMs,
+            "outcome" to outcome,
+        )
+    }
+
+    /** T32：点击节点（委托 core-a11y `performAction(ACTION_CLICK)`，失败按 bounds 坐标点击回退）。 */
+    private fun nodeClick(rawHandleId: Any?): Map<String, Any?> {
+        val handleId = asLongStrict(rawHandleId)
+            ?: return err("INVALID_ARGUMENT", "节点句柄 handleId 需要整数")
+        return nodeActionResult(AccessibilityNodeSelector.click(handleId))
+    }
+
+    /** T32：向可编辑节点写文本（参数校验 + 委托 core-a11y `ACTION_SET_TEXT`）。 */
+    private fun nodeSetText(rawHandleId: Any?, rawText: Any?): Map<String, Any?> {
+        val handleId = asLongStrict(rawHandleId)
+            ?: return err("INVALID_ARGUMENT", "节点句柄 handleId 需要整数")
+        if (rawText !is String) {
+            return err("INVALID_ARGUMENT", "setText(text) 需要字符串参数")
+        }
+        return nodeActionResult(AccessibilityNodeSelector.setText(handleId, rawText))
+    }
+
+    private fun nodeActionResult(result: NodeActionResult): Map<String, Any?> {
+        return when (result) {
+            is NodeActionResult.Success -> {
+                val reason = result.fallbackReason ?: "none"
+                val elapsed = String.format(java.util.Locale.US, "%.1f", result.elapsedMs)
+                onLog(
+                    "node ${result.action} outcome=success handleId=${result.handleId} " +
+                        "method=${result.method} fallback=${result.fallback} fallbackReason=$reason " +
+                        "elapsedMs=$elapsed",
+                )
+                linkedMapOf<String, Any?>(
+                    "ok" to true,
+                    "handleId" to result.handleId,
+                    "action" to result.action,
+                    "method" to result.method,
+                    "fallback" to result.fallback,
+                    "fallbackReason" to (result.fallbackReason ?: JSONObject.NULL),
+                    "elapsedMs" to result.elapsedMs,
+                    "x" to (result.x ?: JSONObject.NULL),
+                    "y" to (result.y ?: JSONObject.NULL),
+                    "text" to (result.text ?: JSONObject.NULL),
+                )
+            }
+            is NodeActionResult.Failure -> {
+                val reason = result.fallbackReason ?: "none"
+                val elapsed = String.format(java.util.Locale.US, "%.1f", result.elapsedMs)
+                onLog(
+                    "node action outcome=failure handleId=${result.handleId} " +
+                        "code=${result.errorCode.name} fallback=${result.fallback} fallbackReason=$reason " +
+                        "elapsedMs=$elapsed ${result.message}",
+                )
+                val detail = if (result.fallback || result.fallbackReason != null) {
+                    "${result.message}（fallback=${result.fallback}, fallbackReason=$reason）"
+                } else {
+                    result.message
+                }
+                err(result.errorCode.name, detail)
+            }
+        }
+    }
+
     private fun nodeObject(
         node: AccessibilityNodeSnapshot,
         handleId: Long,
@@ -985,6 +1282,7 @@ class ScriptHost(
             ),
             "clickable" to node.clickable,
             "enabled" to node.enabled,
+            "editable" to node.editable,
             "visibleToUser" to node.visibleToUser,
         )
     }

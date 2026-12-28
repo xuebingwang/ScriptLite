@@ -25,8 +25,9 @@ import java.util.Collections
  * 执行复用 `core-script` 的 [QuickJsScriptEngine]（suspend API + 后台求值），
  * 宿主能力由 [ScriptHost] 注入（`log` / `isConnected` / `capture` / `findImage` /
  * `findImageJson` / `findColor` / `findMultiColor` / `waitColor` / `waitMultiColor` /
- * `waitImage` / `click` / `swipe` / `longPress` / `findNodes`），
- * 从而把脚本执行、模板匹配、多点找色、等待类 API 与无障碍能力串成可用调用链（M3/T24/T26）。
+ * `waitImage` / `findNodes` / `exists` / `waitExist` / `click` / `swipe` / `longPress` /
+ * `sleep`），节点句柄提供 `.refresh()`/`.isStale()`/`.click()`/`.setText()`，
+ * 从而把脚本执行、模板匹配、多点找色、等待/延时与无障碍能力串成可用调用链（M3/T24/T26/T31/T32/T42）。
  */
 class ScriptDetailActivity : Activity() {
 
@@ -222,7 +223,7 @@ class ScriptDetailActivity : Activity() {
         }
     }
 
-    /** T26/T54：用户点击“停止脚本”，向当前引擎发出 stop 信号（等待类 API 在轮询间隙快速退出）。 */
+    /** T26/T42/T54：用户点击“停止脚本”，向当前引擎发出 stop 信号（等待/延时类 API 在 50ms 分片内快速退出）。 */
     private fun requestStop() {
         if (!running) return
         statusText.text = "状态：正在停止…"

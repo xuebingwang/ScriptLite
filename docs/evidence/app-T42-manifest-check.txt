@@ -1,0 +1,18 @@
+== ScriptLite :app T42 Manifest / sleep 核对 ==
+apk: app/build/outputs/apk/debug/app-debug.apk
+
+PASS: versionName == 0.2.0-alpha -> 0.2.0-alpha
+PASS: application-label == ScriptLite -> application-label:'ScriptLite'
+PASS: 仅 SYSTEM_ALERT_WINDOW -> ["uses-permission: name='android.permission.SYSTEM_ALERT_WINDOW'"]
+PASS: badging 无 INTERNET -> ["uses-permission: name='android.permission.SYSTEM_ALERT_WINDOW'"]
+PASS: merged manifest 无 INTERNET 权限
+PASS: core-image WaitEngine 提供正式可中断 sleep 接口与参数校验 -> core-image/src/main/kotlin/com/scriptlite/image/WaitEngine.kt
+PASS: WaitEngine sleep 与 waitFor 共用同一 50ms stop 分片实现（不另写睡眠/轮询）
+PASS: ScriptHost.sleep 复用 WaitEngine.sleepInterruptible + stopSignal，未另写 Thread.sleep
+PASS: ScriptHost PRELUDE/绑定/公开白名单同步 sleep（20 项公开 API） -> ['log', 'isConnected', 'screenSize', 'capture', 'findImage', 'findImageJson', 'findColor', 'findMultiColor', 'waitColor', 'waitMultiColor', 'waitImage', 'findNodes', 'refreshNode', 'isNodeStale', 'exists', 'waitExist', 'click', 'swipe', 'longPress', 'sleep']
+PASS: ScriptDetailActivity 保留停止入口并调用 engine.stop()
+PASS: core-script 边界未改动（defineFunction 签名不变，isStopRequested 可供 sleep 检查）
+PASS: 无新增自检页面（无 T42Activity / 新 Activity 注入）
+PASS: 无 OpenCV / 新依赖（quickjs 仍为 1.1.4）
+PASS: app 复用既有 core 模块（未新增模块依赖）
+PASS: ScriptDetailActivity exported=false
