@@ -1,0 +1,24 @@
+== :app T61 真机验收（WebView 编辑器 + 列表/详情/运行日志联动）==
+device: ONEPLUS A5010 API 29
+wm size: Physical size: 1080x2160
+apk: app/build/outputs/apk/debug/app-debug.apk bytes=9960529 sha256=c21d16edc887be1b6165317b23a4502109b261564e662f395d55cba3e41e98cf
+[PASS] Manifest/源码核对通过：versionName=0.2.0-alpha、仅 SYSTEM_ALERT_WINDOW、无 INTERNET；ScriptEditorActivity WebView + ScriptBridge + 安全设置；feature-editor editor.html textarea/语法高亮；错误提示/未保存确认；保存并运行复用详情页执行与既有日志面板；20 项公开 API 不变；无自检页/新依赖
+[install] adb install -r app/build/outputs/apk/debug/app-debug.apk
+Performing Streamed Install
+Success
+[PASS] 安装并进入主界面：隐私门禁通过，底部四页导航保留
+[screenshot] docs/evidence/app-T61-editor-typing.png (147496 bytes)
+[screenshot] docs/evidence/app-T61-editor-save.png (147531 bytes)
+[PASS] 新建 t61-edit.js → WebView textarea 输入 `var a = 1`（状态：未保存修改（9 字符））→ 保存后磁盘内容逐字符一致；返回列表自动刷新可见 t61-edit.js
+[PASS] 列表“编辑”重新打开 t61-edit.js 状态显示“已打开（9 字符）”；追加 `2` 保存后磁盘为 `var a = 12`（10 字符），磁盘 → 编辑器 → 磁盘内容逐字符一致
+[PASS] 打开脚本对话框加载 t61-open.js（var open = 2）→ 追加 `3` 保存后磁盘为 `var open = 23`
+[screenshot] docs/evidence/app-T61-syntax-highlight.png (158939 bytes)
+[PASS] 打开 t61-color.js 显示注释/字符串/关键字/数字/内置 API 多色语法高亮并截图
+[screenshot] docs/evidence/app-T61-error-prompt.png (164863 bytes)
+[PASS] 错误提示：重命名为已存在 t61-edit.js 显示“同名脚本已存在”且不覆盖；保存 ../escape.js 显示路径穿越“脚本名非法”且磁盘无越界/改写文件
+[screenshot] docs/evidence/app-T61-run-detail-log.png (144631 bytes)
+[PASS] 编辑器打开 t61-run.js 点击“保存并运行” → 自动进入 ScriptDetailActivity 执行完成；既有日志面板显示 [INFO] 123，保留执行/停止/清空日志/编辑脚本按钮（复用单一日志面板）
+[PASS] 详情页“编辑脚本”返回 WebView 编辑器并加载当前脚本 t61-run.js
+[screenshot] docs/evidence/app-T61-home-final.png (290024 bytes)
+[PASS] 清理脚本/模板/临时文件后恢复脚本页/模板页空态；logcat -b crash 无本应用 FATAL
+RESULT: ALL PASS

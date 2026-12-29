@@ -130,18 +130,18 @@ internal fun Context.listRow(
     setOnClickListener { onClick() }
 }
 
-/** 带缩略图的列表行卡片：缩略图 + 标题 + 副标题，用于模板文件列表。 */
+/** 带缩略图的列表行卡片：缩略图 + 标题 + 副标题 + 可选操作按钮，用于模板文件列表。 */
 internal fun Context.mediaRow(
     title: String,
     subtitle: String,
     thumbnail: Bitmap?,
     onClick: () -> Unit,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
 ): LinearLayout = LinearLayout(this).apply {
     orientation = LinearLayout.HORIZONTAL
     gravity = Gravity.CENTER_VERTICAL
     setPadding(dp(14), dp(12), dp(14), dp(12))
-    isClickable = true
-    isFocusable = true
     background = GradientDrawable().apply {
         setColor(Palette.surface)
         cornerRadius = dp(12).toFloat()
@@ -160,6 +160,8 @@ internal fun Context.mediaRow(
         orientation = LinearLayout.VERTICAL
         layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         setPadding(dp(12), 0, 0, 0)
+        isClickable = true
+        isFocusable = true
         addView(TextView(this@mediaRow).apply {
             text = title
             textSize = 15f
@@ -176,8 +178,18 @@ internal fun Context.mediaRow(
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
         })
+        setOnClickListener { onClick() }
     })
-    setOnClickListener { onClick() }
+    if (actionLabel != null && onAction != null) {
+        addView(horizontalButton(actionLabel, primary = false, onClick = onAction).apply {
+            textSize = 13f
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { marginStart = dp(8) }
+        })
+    }
 }
 
 /** 空态卡片：标题 + 说明 + 可选操作按钮。 */

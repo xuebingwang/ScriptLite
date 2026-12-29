@@ -242,6 +242,31 @@ object LocalLibrary {
         return read == 8 && magic.contentEquals(expected)
     }
 
+    /**
+     * T65：删除本地模板图片。
+     *
+     * 只允许删除 `templates/` 目录下扩展名受支持的图片文件（拒绝越界路径与非模板文件）；
+     * 文件本来不存在时返回 `false`，失败抛异常由列表页展示错误。
+     */
+    @Synchronized
+    fun deleteTemplate(context: Context, file: File): Boolean {
+        val canonical = runCatching { file.canonicalFile }.getOrElse {
+            throw IllegalArgumentException("模板路径非法：${it.message ?: "无法解析路径"}")
+        }
+        val extension = canonical.extension.lowercase(Locale.ROOT)
+        if (extension !in IMAGE_EXTENSIONS) {
+            throw IllegalArgumentException("模板扩展名不支持：${canonical.name}")
+        }
+        val parent = canonical.parentFile ?: throw IllegalArgumentException("模板路径非法：缺少目录")
+        val allowed = roots(context).any { root ->
+            runCatching { File(root, TEMPLATES_DIR).canonicalFile }.getOrNull() == parent
+        }
+        if (!allowed) throw IllegalArgumentException("模板路径非法：不在本地 templates/ 目录内")
+        if (!canonical.exists()) return false
+        if (!canonical.isFile) throw IOException("不是模板文件：${canonical.name}")
+        return canonical.delete()
+    }
+
     fun readText(file: File): String = runCatching { file.readText() }.getOrDefault("")
 
     fun formatSize(bytes: Long): String = when {

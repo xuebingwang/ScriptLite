@@ -1,0 +1,19 @@
+== ScriptLite :app T60/T65 Manifest / 脚本 CRUD 与模板删除核对 ==
+apk: app/build/outputs/apk/debug/app-debug.apk
+
+PASS: versionName == 0.2.0-alpha -> 0.2.0-alpha
+PASS: application-label == ScriptLite -> application-label:'ScriptLite'
+PASS: 仅 SYSTEM_ALERT_WINDOW -> ["uses-permission: name='android.permission.SYSTEM_ALERT_WINDOW'"]
+PASS: merged manifest 无 INTERNET 权限
+PASS: ScriptEditorActivity / ScriptDetailActivity / Template 详情与裁剪页 exported=false
+PASS: ScriptStore 提供 create/save/rename/delete/saveNamedScript 且复用 LocalLibrary.scriptsDir
+PASS: ScriptStore 原子写入（同目录临时文件 + fsync + 原子改名 + 失败清理）
+PASS: ScriptStore 重名追加 _2/_3 且重命名冲突不覆盖
+PASS: ScriptStore 路径穿越/分隔符/隐藏文件拒绝与 scripts 目录越界校验
+PASS: LocalLibrary 保留既有扫描/排序/详情并新增 deleteTemplate（templates 越界拒绝）
+PASS: 脚本列表页：新建入口/行内编辑/删除二次确认/ScriptStore 删除/刷新
+PASS: 模板列表页：删除二次确认/deleteTemplate/刷新
+PASS: 详情页保留执行/停止/清空日志与日志面板，并提供编辑脚本入口
+PASS: 公开 API 白名单保持 20 项不变 -> ['log', 'isConnected', 'screenSize', 'capture', 'findImage', 'findImageJson', 'findColor', 'findMultiColor', 'waitColor', 'waitMultiColor', 'waitImage', 'findNodes', 'refreshNode', 'isNodeStale', 'exists', 'waitExist', 'click', 'swipe', 'longPress', 'sleep']
+PASS: 无新增自检页/OpenCV/新依赖（quickjs 仍为 1.1.4）
+PASS: app 复用既有 core 模块（未新增模块依赖）

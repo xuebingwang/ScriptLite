@@ -36,7 +36,7 @@ class AboutFragment : Fragment() {
             addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(1, context.dp(6)) })
             addView(context.bodyText("应用版本：$versionName"))
             addView(context.bodyText("包名：${context.packageName}"))
-            addView(context.bodyText("最低系统：Android 11（API 30） · 目标 API 34", secondary = true))
+            addView(context.bodyText("最低系统：Android 10（API 29） · 目标 API 34（截图需 Android 11+）", secondary = true))
             addView(context.bodyText("技术组件：quickjs-kt 1.1.4、自实现 NCC/SAD 模板匹配（未使用 OpenCV）", secondary = true))
         })
 

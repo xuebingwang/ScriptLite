@@ -79,7 +79,7 @@ class HomeFragment : Fragment() {
         val main = activity as? MainActivity
         page.addView(context.card().apply {
             addView(context.sectionTitle("脚本"))
-            addView(context.bodyText("管理并运行自动化脚本（脚本管理与编辑器将在后续任务开放）。", secondary = true))
+            addView(context.bodyText("管理、编辑并运行自动化脚本（支持新建、打开、保存、重命名与删除）。", secondary = true))
             addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(1, context.dp(10)) })
             addView(context.horizontalButton("打开脚本页", primary = true) {
                 main?.switchTab(MainActivity.TAB_SCRIPTS)
@@ -88,7 +88,7 @@ class HomeFragment : Fragment() {
 
         page.addView(context.card().apply {
             addView(context.sectionTitle("模板"))
-            addView(context.bodyText("管理找图/找色模板图片（模板导入、裁剪与管理将在后续任务开放）。", secondary = true))
+            addView(context.bodyText("管理找图/找色模板图片（支持导入、裁剪、预览与删除）。", secondary = true))
             addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(1, context.dp(10)) })
             addView(context.horizontalButton("打开模板页", primary = false) {
                 main?.switchTab(MainActivity.TAB_TEMPLATES)

@@ -1,6 +1,7 @@
 package com.scriptlite.app
 
 import android.app.Activity
+import android.content.Intent
 import android.graphics.Typeface
 import android.os.Bundle
 import android.os.Handler
@@ -38,6 +39,7 @@ class ScriptDetailActivity : Activity() {
 
     companion object {
         const val EXTRA_PATH = "script_path"
+        const val EXTRA_AUTO_RUN = "auto_run"
         private const val PREVIEW_LINES = 60
         private const val TIMEOUT_MS = 20_000L
     }
@@ -47,6 +49,11 @@ class ScriptDetailActivity : Activity() {
     private lateinit var runButton: TextView
     private lateinit var stopButton: TextView
     private lateinit var clearLogButton: TextView
+    private var activeFile: File? = null
+    private var pathText: TextView? = null
+    private var sizeText: TextView? = null
+    private var timeText: TextView? = null
+    private var previewText: TextView? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val mainHandler = Handler(Looper.getMainLooper())
     private val renderScheduled = AtomicBoolean(false)
@@ -72,7 +79,20 @@ class ScriptDetailActivity : Activity() {
             buildMessage("脚本文件无效或不在本地脚本目录内")
             return
         }
+        activeFile = file
         buildUi(file)
+        if (intent.getBooleanExtra(EXTRA_AUTO_RUN, false)) {
+            runScript(file)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val file = activeFile ?: return
+        if (previewText != null && file.isFile) {
+            refreshFileInfo(file)
+            refreshPreview(file)
+        }
     }
 
     override fun onDestroy() {
@@ -106,25 +126,19 @@ class ScriptDetailActivity : Activity() {
             card().apply {
                 addView(sectionTitle("文件信息"))
                 addView(View(this@ScriptDetailActivity).apply { layoutParams = LinearLayout.LayoutParams(1, dp(8)) })
-                addView(bodyText("路径：${file.absolutePath}", secondary = true))
-                addView(bodyText("大小：${LocalLibrary.formatSize(file.length())}", secondary = true))
-                addView(bodyText("修改时间：${LocalLibrary.formatTime(file.lastModified())}", secondary = true))
+                pathText = bodyText("", secondary = true).also { addView(it) }
+                sizeText = bodyText("", secondary = true).also { addView(it) }
+                timeText = bodyText("", secondary = true).also { addView(it) }
+                refreshFileInfo(file)
             },
         )
 
-        val source = LocalLibrary.readText(file)
-        val preview = source.lineSequence().take(PREVIEW_LINES).joinToString("\n")
-        val truncated = source.lineSequence().count() > PREVIEW_LINES
         page.addView(
             card().apply {
                 addView(sectionTitle("内容预览"))
                 addView(View(this@ScriptDetailActivity).apply { layoutParams = LinearLayout.LayoutParams(1, dp(8)) })
-                addView(
-                    bodyText(
-                        if (preview.isBlank()) "（空文件）" else preview + if (truncated) "\n…（仅预览前 $PREVIEW_LINES 行）" else "",
-                        secondary = true,
-                    ).apply { typeface = Typeface.MONOSPACE },
-                )
+                previewText = bodyText("", secondary = true).apply { typeface = Typeface.MONOSPACE }.also { addView(it) }
+                refreshPreview(file)
             },
         )
 
@@ -169,6 +183,17 @@ class ScriptDetailActivity : Activity() {
         }
         page.addView(stopButton)
         page.addView(
+            horizontalButton("编辑脚本", primary = false) {
+                startActivity(
+                    Intent(this@ScriptDetailActivity, ScriptEditorActivity::class.java)
+                        .putExtra(ScriptEditorActivity.EXTRA_PATH, file.absolutePath),
+                )
+            }.apply {
+                id = R.id.script_detail_edit
+                contentDescription = "编辑脚本按钮"
+            },
+        )
+        page.addView(
             horizontalButton("返回", primary = false) { finish() }.apply {
                 id = R.id.script_detail_back
                 contentDescription = "返回按钮"
@@ -182,6 +207,21 @@ class ScriptDetailActivity : Activity() {
                 addView(page)
             },
         )
+    }
+
+    /** T61：从编辑器返回后刷新文件信息与内容预览，保持详情与磁盘一致。 */
+    private fun refreshFileInfo(file: File) {
+        pathText?.text = "路径：${file.absolutePath}"
+        sizeText?.text = "大小：${LocalLibrary.formatSize(file.length())}"
+        timeText?.text = "修改时间：${LocalLibrary.formatTime(file.lastModified())}"
+    }
+
+    private fun refreshPreview(file: File) {
+        val source = LocalLibrary.readText(file)
+        val preview = source.lineSequence().take(PREVIEW_LINES).joinToString("\n")
+        val truncated = source.lineSequence().count() > PREVIEW_LINES
+        previewText?.text =
+            if (preview.isBlank()) "（空文件）" else preview + if (truncated) "\n…（仅预览前 $PREVIEW_LINES 行）" else ""
     }
 
     private fun runScript(file: File) {

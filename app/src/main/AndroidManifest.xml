@@ -45,6 +45,12 @@
             android:name=".StageBActivity"
             android:exported="false" />
 
+        <!-- T61 WebView 脚本编辑器：本地 HTML + textarea 编辑/保存/新建/打开，仅由应用内部启动。 -->
+        <activity
+            android:name=".ScriptEditorActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- Phase-L 脚本详情/执行入口：展示本地脚本文件并可执行（core-script）。 -->
         <activity
             android:name=".ScriptDetailActivity"

@@ -128,14 +128,44 @@ class TemplateListFragment : Fragment() {
             val size = if (entry.width > 0 && entry.height > 0) "${entry.width}×${entry.height}" else "尺寸未知"
             val subtitle = "$size · ${LocalLibrary.formatSize(entry.sizeBytes)} · 修改于 ${LocalLibrary.formatTime(entry.modifiedAt)}"
             listContainer.addRow(
-                context.mediaRow(entry.name, subtitle, thumbnailOf(entry)) {
-                    startActivity(
-                        Intent(context, TemplateDetailActivity::class.java)
-                            .putExtra(TemplateDetailActivity.EXTRA_PATH, entry.file.absolutePath),
-                    )
-                },
+                context.mediaRow(
+                    title = entry.name,
+                    subtitle = subtitle,
+                    thumbnail = thumbnailOf(entry),
+                    onClick = {
+                        startActivity(
+                            Intent(context, TemplateDetailActivity::class.java)
+                                .putExtra(TemplateDetailActivity.EXTRA_PATH, entry.file.absolutePath),
+                        )
+                    },
+                    actionLabel = "删除",
+                    onAction = { confirmDelete(context, entry) },
+                ),
             )
         }
+    }
+
+    /** T65：模板删除二次确认，经 [LocalLibrary.deleteTemplate] 删除本地模板图片并刷新列表。 */
+    private fun confirmDelete(context: android.app.Activity, entry: TemplateEntry) {
+        android.app.AlertDialog.Builder(context)
+            .setTitle("删除模板？")
+            .setMessage("确定删除 ${entry.name} 吗？删除后无法恢复。")
+            .setPositiveButton("确认删除") { _, _ ->
+                runCatching { LocalLibrary.deleteTemplate(context, entry.file) }
+                    .onSuccess { deleted ->
+                        notice = if (deleted) {
+                            "已删除：${entry.name}"
+                        } else {
+                            "删除失败：文件不存在（${entry.name}）"
+                        }
+                    }
+                    .onFailure { error ->
+                        notice = "删除失败：${error.message ?: error.javaClass.simpleName}"
+                    }
+                render()
+            }
+            .setNegativeButton("取消", null)
+            .show()
     }
 
     /** 生成小尺寸缩略图（列表只展示 48dp，按需降采样，避免整图解码）。 */

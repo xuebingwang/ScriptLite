@@ -1,0 +1,24 @@
+== :app T60/T65 真机验收（scripts/ CRUD + 脚本列表删除刷新 + 模板删除）==
+device: ONEPLUS A5010 API 29
+wm size: Physical size: 1080x2160
+apk: app/build/outputs/apk/debug/app-debug.apk bytes=9960529 sha256=c21d16edc887be1b6165317b23a4502109b261564e662f395d55cba3e41e98cf
+[PASS] Manifest/源码核对通过：versionName=0.2.0-alpha、仅 SYSTEM_ALERT_WINDOW、无 INTERNET；ScriptStore CRUD/原子写入/重名追加/路径穿越拒绝；LocalLibrary deleteTemplate；脚本列表新建/编辑/删除确认/刷新；模板列表删除确认；详情页入口保留；20 项公开 API 不变；无自检页/新依赖
+[install] adb install -r app/build/outputs/apk/debug/app-debug.apk
+Performing Streamed Install
+Success
+[PASS] 安装并进入主界面：隐私门禁通过，底部四页导航保留
+[screenshot] docs/evidence/app-T60-editor-new.png (72487 bytes)
+[PASS] 脚本列表空态 → 编辑器新建 new_script.js（空文件落盘）→ 返回列表自动刷新为 1 个脚本
+[PASS] 重名新建自动追加后缀：new_script.js 已存在时新建落盘为 new_script_2.js，状态提示重名改名
+[screenshot] docs/evidence/app-T60-path-traversal-reject.png (149302 bytes)
+[PASS] 路径穿越拒绝：`../evil.js` 与 `sub/dir.js` 均被校验拒绝并显示错误提示，磁盘无越界/新增文件
+[screenshot] docs/evidence/app-T60-editor-save-rename.png (148533 bytes)
+[PASS] 编辑器输入 `var a = 1` → 重命名 new_script_2.js → renamed.js（旧文件消失/新文件存在）→ 保存后磁盘内容逐字符一致；返回列表显示 renamed.js 且无旧名
+[screenshot] docs/evidence/app-T60-delete-notice.png (117441 bytes)
+[screenshot] docs/evidence/app-T60-empty-after-delete.png (125146 bytes)
+[PASS] 删除：取消保留文件；确认删除后磁盘删除、显示“已删除：renamed.js”并刷新；删除全部脚本后恢复空态（共 0 个脚本文件 / 暂无脚本）
+[screenshot] docs/evidence/app-T60-template-delete-empty.png (136942 bytes)
+[PASS] T65 模板删除：注入 16×16 PNG → 列表可见 → 确认删除后磁盘消失并恢复空态（共 0 个模板文件 / 暂无模板）
+[screenshot] docs/evidence/app-T60-home-final.png (289666 bytes)
+[PASS] 清理脚本/模板/临时文件后恢复脚本页/模板页空态；logcat -b crash 无本应用 FATAL
+RESULT: ALL PASS
