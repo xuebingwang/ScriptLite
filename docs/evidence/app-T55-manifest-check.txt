@@ -1,0 +1,14 @@
+== ScriptLite :app T55 Manifest / 日志与异常堆栈核对 ==
+apk: app/build/outputs/apk/debug/app-debug.apk
+
+PASS: versionName == 0.2.0-alpha -> 0.2.0-alpha
+PASS: application-label == ScriptLite -> application-label:'ScriptLite'
+PASS: 仅 SYSTEM_ALERT_WINDOW -> ["uses-permission: name='android.permission.SYSTEM_ALERT_WINDOW'"]
+PASS: merged manifest 无 INTERNET 权限
+PASS: ScriptLog：级别/时间戳格式/有界缓冲上限/省略计数/清空与快照
+PASS: ScriptHost：统一日志出口附加顺序号/时间戳/级别并支持异常 ERROR 摘要
+PASS: ScriptDetailActivity：ScriptLogBuffer + 主线程合并实时渲染 + 清空按钮 + 异常堆栈展示
+PASS: ScriptHost 日志回调覆盖 log/sleep/wait/节点异常等级（INFO/WARN/ERROR 均有产出点）
+PASS: 公开 API 白名单保持 20 项不变 -> ['log', 'isConnected', 'screenSize', 'capture', 'findImage', 'findImageJson', 'findColor', 'findMultiColor', 'waitColor', 'waitMultiColor', 'waitImage', 'findNodes', 'refreshNode', 'isNodeStale', 'exists', 'waitExist', 'click', 'swipe', 'longPress', 'sleep']
+PASS: 无新增自检页/OpenCV/新依赖（quickjs 仍为 1.1.4）
+PASS: ScriptDetailActivity exported=false

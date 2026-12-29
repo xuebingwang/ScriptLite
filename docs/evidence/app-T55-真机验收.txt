@@ -1,0 +1,35 @@
+== :app T55 真机验收（日志回调 / 错误堆栈 / 实时日志 / 大日志上限）==
+device: PPG-AN00 API 37
+wm size: Physical size: 1264x2800
+apk: app/build/outputs/apk/debug/app-debug.apk bytes=9568199 sha256=4626dfdad06992769807eddb47b63a4f87d5fb451c5f71d9865e269e3cfc4ac9
+[PASS] Manifest/源码核对通过：versionName=0.2.0-alpha、仅 SYSTEM_ALERT_WINDOW、无 INTERNET；ScriptLog 定义 INFO/WARN/ERROR、毫秒时间戳与 2000 行/512KiB/单条 4096 上限；ScriptHost 统一回调附加顺序/时间戳/级别并记录异常 ERROR 摘要；ScriptDetailActivity 使用有界缓冲 + 主线程增量渲染 + 清空按钮 + 异常文件/行/列/堆栈展示；20 项公开 API 不变；无自检页/新依赖
+[install] adb install -r app/build/outputs/apk/debug/app-debug.apk
+Performing Streamed Install
+Success
+[PASS] 安装并进入主界面：隐私门禁通过，底部四页导航保留
+[settings] list item ScriptLite: (252, 1241, 805, 1317)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=false
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='com.scriptlite.app/com.scriptlite.a11y.ScriptAccessibilityService' accessibility_enabled='1'
+[settings] bound: Service[label=ScriptLite, feedbackType[FEEDBACK_GENERIC], capabilities=161, eventTypes=[TYPE_WINDOW_STATE_CHANGED, TYPE_WINDOW_CONTENT_CHANGED], notificationTimeout=100, requestA11yBtn=false]}
+[PASS] 经系统无障碍设置页开启 ScriptLite
+[screenshot] docs/evidence/app-T55-realtime.png (192983 bytes)
+[PASS] 实时日志：运行中依次读到 rt-1 / rt-2（均未结束），完成后顺序为 ['rt-1', 'rt-2', 'rt-end']，级别=INFO，时间戳 14:21:22.313 → 14:21:34.319 单调不减
+[screenshot] docs/evidence/app-T55-clear.png (191155 bytes)
+[PASS] 清空日志：运行中点击清空立即显示“（已清空）”且 clr-before 消失；随后 clr-after/clr-end 实时追加，旧日志未复活
+[screenshot] docs/evidence/app-T55-error-stack.png (326297 bytes)
+[PASS] 异常堆栈：状态显示 ScriptEvaluationException 文件=t55-error.js 行=5 列=4 与完整堆栈；日志保留 err-before，含 WARN sleep outcome=invalid 与 ERROR 脚本异常摘要（file/line/column/stack），顺序与时间戳保持
+[screenshot] docs/evidence/app-T55-large-log.png (320419 bytes)
+[PASS] 大日志行数上限：2300 条日志仅保留最新 2000 条（big-300..big-2299），面板显示“已省略最旧 300 条”
+[screenshot] docs/evidence/app-T55-long-entry.png (218129 bytes)
+[PASS] 大日志单条上限：6000+ 字符日志截断为 4106 字符并带“（单条日志已截断）”，面板显示“1 条超长日志已截断”，后续 long=done 正常保留
+[settings] list item ScriptLite: (252, 1208, 805, 1284)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=true
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[settings] bound: }
+[screenshot] docs/evidence/app-T55-home-final.png (415922 bytes)
+[PASS] 关闭服务并清理注入脚本后：脚本页/模板页恢复空态，设备状态恢复初始
+[PASS] 已安装 APK 版本号为 0.2.0-alpha
+[crash] logcat -b crash 无本应用 FATAL 记录
+RESULT: ALL PASS

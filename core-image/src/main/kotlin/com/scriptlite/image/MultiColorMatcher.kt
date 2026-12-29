@@ -109,7 +109,8 @@ object MultiColorMatcher {
      * 简洁重载：`threshold` 为 [ColorMatchAlgorithm.CHANNEL_TOLERANCE] 每通道容差（0..255，默认 10）。
      * 需要欧氏距离/相似度百分比时请使用 [ColorMatchConfig] 重载。
      *
-     * @return 命中基准点（源图绝对坐标与 score）；未找到返回 `null`
+     * @param stopRequested T54 停止信号（行/列候选扫描检查）；收到停止立即返回 `null`，不抛宿主错误
+     * @return 命中基准点（源图绝对坐标与 score）；未找到或 stop 返回 `null`
      * @throws IllegalArgumentException 偏移点超过 8 个、region 为空/完全越界、threshold 越界或区域约束拒绝
      * @throws IllegalStateException buffer 已释放
      */
@@ -121,6 +122,7 @@ object MultiColorMatcher {
         threshold: Int = DEFAULT_THRESHOLD,
         stats: MultiColorSearchStats? = null,
         limits: RegionLimitConfig = RegionLimitConfig(),
+        stopRequested: () -> Boolean = { false },
     ): MatchPoint? = findMultiColor(
         buffer = buffer,
         firstColor = firstColor,
@@ -129,12 +131,14 @@ object MultiColorMatcher {
         config = ColorMatchConfig(ColorMatchAlgorithm.CHANNEL_TOLERANCE, threshold.toDouble()),
         stats = stats,
         limits = limits,
+        stopRequested = stopRequested,
     )
 
     /**
      * 在 [buffer] 的 [region] 内查找满足“基准色 + 全部偏移点颜色”的首个基准点（行优先）。
      *
-     * @return 命中基准点（源图绝对坐标与 score）；未找到返回 `null`
+     * @param stopRequested T54 停止信号（行/列候选扫描检查）；收到停止立即返回 `null`，不抛宿主错误
+     * @return 命中基准点（源图绝对坐标与 score）；未找到或 stop 返回 `null`
      * @throws IllegalArgumentException 偏移点超过 8 个、region 为空/完全越界、config 参数越界或区域约束拒绝
      * @throws IllegalStateException buffer 已释放
      */
@@ -146,6 +150,7 @@ object MultiColorMatcher {
         config: ColorMatchConfig,
         stats: MultiColorSearchStats? = null,
         limits: RegionLimitConfig = RegionLimitConfig(),
+        stopRequested: () -> Boolean = { false },
     ): MatchPoint? {
         stats?.reset()
         stats?.offsetCount = offsets.size
@@ -215,6 +220,7 @@ object MultiColorMatcher {
             var baseCandidates = 0L
             var offsetChecks = 0L
             for (y in top until bottom) {
+                if (stopRequested()) break
                 val rowBase = y * stride
                 for (x in left until right) {
                     val c = pixels[rowBase + x]

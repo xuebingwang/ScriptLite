@@ -121,6 +121,7 @@ object ImageMatcher {
         config: TemplateMatchConfig = TemplateMatchConfig(),
         stats: ImageSearchStats? = null,
         limits: RegionLimitConfig = RegionLimitConfig(),
+        stopRequested: () -> Boolean = { false },
     ): ImageMatch? {
         val prepared = try {
             prepare(template)
@@ -131,7 +132,7 @@ object ImageMatcher {
             recordPrepareFailure(stats, config, limits, e)
             throw e
         }
-        return findImage(prepared, source, region, config, stats, limits)
+        return findImage(prepared, source, region, config, stats, limits, stopRequested)
     }
 
     private fun recordPrepareFailure(
@@ -155,7 +156,9 @@ object ImageMatcher {
      * @param region 必填搜索区域（自动裁剪到图像边界；空/完全越界抛 `IllegalArgumentException`）
      * @param config 默认 NCC + threshold 0.90；可配置算法/阈值
      * @param stats 可选可观测统计（耗时、扫描区域、模板尺寸、命中数、参数失败原因等）
-     * @return 命中返回 [ImageMatch]（源图绝对坐标、score、模板尺寸）；未命中返回 `null`
+     * @param stopRequested T54 停止信号（约每 50ms / 每个候选检查一次）；收到停止尽早返回 `null`，
+     *   不抛宿主错误，由调用方 `engine.stop()` 以 `ScriptStoppedException` 收尾
+     * @return 命中返回 [ImageMatch]（源图绝对坐标、score、模板尺寸）；未命中或 stop 返回 `null`
      * @throws IllegalArgumentException 模板未 prepare、region 为空/完全越界、threshold 非法
      * @throws IllegalStateException source 已释放
      */
@@ -166,6 +169,7 @@ object ImageMatcher {
         config: TemplateMatchConfig = TemplateMatchConfig(),
         stats: ImageSearchStats? = null,
         limits: RegionLimitConfig = RegionLimitConfig(),
+        stopRequested: () -> Boolean = { false },
     ): ImageMatch? {
         stats?.reset()
         stats?.algorithm = config.algorithm
@@ -197,9 +201,10 @@ object ImageMatcher {
             stats?.searchedRegion = Rect(clipped)
             stats?.searchedPixels = clipped.width().toLong() * clipped.height()
 
+            if (stopRequested()) return null
             val inner = SearchStats()
             val result = try {
-                TemplateMatcher.findImage(prepared, source, clipped, config, inner)
+                TemplateMatcher.findImage(prepared, source, clipped, config, inner, stopRequested)
             } catch (e: IllegalArgumentException) {
                 stats?.parameterError = e.message ?: e.toString()
                 throw e

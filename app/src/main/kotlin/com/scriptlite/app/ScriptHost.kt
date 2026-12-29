@@ -18,6 +18,7 @@ import com.scriptlite.a11y.NodeSelector
 import com.scriptlite.a11y.NodeSelectorParseResult
 import com.scriptlite.a11y.NodeSelectorParser
 import com.scriptlite.a11y.ScreenshotCache
+import com.scriptlite.a11y.ScreenshotCacheRequest
 import com.scriptlite.a11y.ScreenshotCacheResult
 import com.scriptlite.a11y.ScriptAccessibilityService
 import com.scriptlite.image.ColorMatchAlgorithm
@@ -47,6 +48,7 @@ import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
@@ -75,10 +77,23 @@ import kotlin.coroutines.suspendCoroutine
  *
  * 线程模型：脚本在 `QuickJsScriptEngine` 的后台 dispatcher 上同步执行，宿主绑定内的截图/手势等待
  * 用 `CountDownLatch` 阻塞**脚本线程**，回调固定投递到主线程，主线程不被阻塞。
+ *
+ * T54 阻塞 API 停止语义（所有公开阻塞 API 统一遵守，详见 [WaitEngine.awaitInterruptible]）：
+ * - 所有阻塞/等待/图色/节点/截图/手势路径在轮询、遍历、扫描或等待分片（50ms）中检查
+ *   `stopSignal`（绑定到 [QuickJsScriptEngine.isStopRequested]），不依赖 `interrupt()` 穿透 Java 阻塞；
+ * - 收到 stop 后宿主绑定返回 `null`（`sleep` 返回 `undefined`），不抛宿主错误信封；
+ *   `waitColor`/`waitMultiColor`/`waitImage`/`waitExist` 同时记录 `outcome=stopped`，其余阻塞 API 记录
+ *   `<apiName> outcome=stopped elapsedMs=...`；
+ * - 脚本最终由 [QuickJsScriptEngine.stop] 的 `ScriptStoppedException` 收尾，重复 stop 幂等且保持首次
+ *   响应计时，每次新执行由引擎重置 stop 状态；非法参数仍按既有错误码抛错，不受 stop 语义改变。
+ *
+ * T55 日志语义：所有脚本 `log(...)` 与宿主事件均经 [onLog] 以 [ScriptLogEntry]（顺序号 + 时间戳 +
+ * 级别 + 正文）按产生顺序投递，异常时追加 `ERROR` 摘要，UI 侧用有界 [ScriptLogBuffer] 保证不丢日志且
+ * 限制行数/字符数。
  */
 class ScriptHost(
     private val context: Context,
-    private val onLog: (String) -> Unit,
+    private val onLog: (ScriptLogEntry) -> Unit,
 ) {
 
     companion object {
@@ -172,7 +187,8 @@ class ScriptHost(
                 globalThis.isNodeStale = function(handle) { return __sl.isNodeStale(__slHandleId(handle)); };
                 globalThis.exists = function(selector) {
                     var result = __slDecode(__sl.exists(selector));
-                    return !!(result && result.exists);
+                    if (result === null || result === undefined) { return null; }
+                    return !!result.exists;
                 };
                 globalThis.waitExist = function(selector, timeoutMs, pollMs) {
                     var raw = __sl.waitExist(selector, timeoutMs, pollMs);
@@ -221,13 +237,38 @@ class ScriptHost(
     @Volatile
     private var stopSignal: () -> Boolean = { false }
 
+    /** T55：日志顺序号（每次脚本宿主实例从 0 递增，保证回调顺序可观测）。 */
+    private val logSequence = AtomicLong(0L)
+
     @Volatile
     private var buffer: PixelBuffer? = null
+
+    /** T55 统一日志出口：为每条日志附加级别、时间戳与顺序号后投递给 UI。 */
+    private fun emitLog(level: ScriptLogLevel, message: String) {
+        onLog(ScriptLogEntry(logSequence.getAndIncrement(), System.currentTimeMillis(), level, message))
+    }
+
+    private fun logInfo(message: String) = emitLog(ScriptLogLevel.INFO, message)
+
+    private fun logWarn(message: String) = emitLog(ScriptLogLevel.WARN, message)
+
+    /** T54：阻塞 API 被 stop 打断时的统一可观测日志（脚本侧不抛宿主错误，由 engine.stop() 收尾）。 */
+    private fun logBlockingStopped(apiName: String, startNanos: Long) {
+        val elapsed = String.format(
+            java.util.Locale.US,
+            "%.1f",
+            (System.nanoTime() - startNanos) / 1_000_000.0,
+        )
+        emitLog(ScriptLogLevel.INFO, "$apiName outcome=stopped elapsedMs=$elapsed")
+    }
+
+    /** T55：宿主层异常摘要日志（消息 + 文件/行/列 + 压缩堆栈），与脚本日志共用同一顺序回调。 */
+    fun logError(message: String) = emitLog(ScriptLogLevel.ERROR, message)
 
     /** 脚本执行前清理上一轮节点句柄，取一帧截图并复制为 [PixelBuffer]；返回 `null` 表示成功，否则为错误文本。 */
     suspend fun begin(): String? = withContext(Dispatchers.Default) {
         runCatching { AccessibilityNodeSelector.clearHandles() }
-        captureBlocking()[ERR_KEY] as? String
+        captureBlocking()?.get(ERR_KEY) as? String
     }
 
     /** 脚本执行后释放像素缓存、模板缓存、截图缓存与全部节点句柄，并清除本轮 stop 信号绑定。 */
@@ -248,7 +289,7 @@ class ScriptHost(
         stopSignal = { engine.isStopRequested }
         engine.defineFunction("__sl_log") { args ->
             val message = args.joinToString(" ") { it?.toString() ?: "null" }
-            onLog(message)
+            emitLog(ScriptLogLevel.INFO, message)
             args.size
         }
 
@@ -256,12 +297,21 @@ class ScriptHost(
 
         engine.defineFunction("__sl_screenSize") { buffer?.let { encode(sizeOf(it)) } }
 
-        engine.defineFunction("__sl_capture") { encode(captureBlocking()) }
+        engine.defineFunction("__sl_capture") {
+            val startNanos = System.nanoTime()
+            val result = captureBlocking()
+            if (stopSignal()) {
+                logBlockingStopped("capture", startNanos)
+                null
+            } else {
+                encode(result)
+            }
+        }
 
-        engine.defineFunction("__sl_findImage") { args -> encode(findImage(args)) }
+        engine.defineFunction("__sl_findImage") { args -> encode(findImage(args, "findImage")) }
 
         // T52 兼容别名：与 findImage 同一实现，但保留 JSON 字符串形态（T52 收口后移除）。
-        engine.defineFunction("__sl_findImageJson") { args -> encode(findImage(args)) }
+        engine.defineFunction("__sl_findImageJson") { args -> encode(findImage(args, "findImageJson")) }
 
         engine.defineFunction("__sl_findColor") { args ->
             val color = parseColor(args.getOrNull(0))
@@ -290,7 +340,9 @@ class ScriptHost(
                 if (x == null || y == null) {
                     err("INVALID_ARGUMENT", "click(x, y) 需要两个有限数字")
                 } else {
-                    runGesture { cb -> AccessibilityGestureExecutor.click(x.toFloat(), y.toFloat(), GESTURE_TIMEOUT_MS, cb) }
+                    runGesture("click") { cb ->
+                        AccessibilityGestureExecutor.click(x.toFloat(), y.toFloat(), GESTURE_TIMEOUT_MS, cb)
+                    }
                 },
             )
         }
@@ -309,7 +361,7 @@ class ScriptHost(
                         err("INVALID_ARGUMENT", "swipe durationMs 必须大于 0")
                     else -> {
                         val d = duration ?: AccessibilityGestureExecutor.DEFAULT_SWIPE_DURATION_MS
-                        runGesture { cb ->
+                        runGesture("swipe") { cb ->
                             AccessibilityGestureExecutor.swipe(
                                 x1.toFloat(), y1.toFloat(), x2.toFloat(), y2.toFloat(),
                                 durationMs = d, timeoutMs = GESTURE_TIMEOUT_MS, callback = cb,
@@ -332,7 +384,7 @@ class ScriptHost(
                         err("INVALID_ARGUMENT", "longPress durationMs 不能为负")
                     else -> {
                         val d = duration ?: AccessibilityGestureExecutor.DEFAULT_LONG_PRESS_DURATION_MS
-                        runGesture { cb ->
+                        runGesture("longPress") { cb ->
                             AccessibilityGestureExecutor.longPress(
                                 x.toFloat(), y.toFloat(),
                                 durationMs = d, timeoutMs = GESTURE_TIMEOUT_MS, callback = cb,
@@ -364,7 +416,12 @@ class ScriptHost(
     // findImage（T52：脚本侧拿到标准 JS 对象）
     // ------------------------------------------------------------------
 
-    private fun findImage(args: Array<Any?>): Map<String, Any?>? {
+    private fun findImage(args: Array<Any?>, apiName: String = "findImage"): Map<String, Any?>? {
+        val startNanos = System.nanoTime()
+        if (stopSignal()) {
+            logBlockingStopped(apiName, startNanos)
+            return null
+        }
         val region = asMap(args.getOrNull(1))
         val options = asMap(args.getOrNull(2))
         val rect = rectOf(region)
@@ -383,7 +440,13 @@ class ScriptHost(
         }
 
         return try {
-            matchImageValue(prepared, source, rect, threshold)
+            val result = matchImageValue(prepared, source, rect, threshold, stopRequested = { stopSignal() })
+            if (stopSignal()) {
+                logBlockingStopped(apiName, startNanos)
+                null
+            } else {
+                result
+            }
         } catch (e: IllegalArgumentException) {
             err("INVALID_ARGUMENT", e.message ?: "找图参数非法")
         } catch (e: IllegalStateException) {
@@ -391,16 +454,18 @@ class ScriptHost(
         }
     }
 
-    /** T25 找图核心匹配（findImage 与 waitImage 共用；返回 null 表示未命中，非法参数抛既有异常）。 */
+    /** T25 找图核心匹配（findImage 与 waitImage 共用；返回 null 表示未命中/stop，非法参数抛既有异常）。 */
     private fun matchImageValue(
         prepared: PreparedTemplate,
         source: PixelBuffer,
         rect: Rect,
         threshold: Float,
+        stopRequested: () -> Boolean = { false },
     ): Map<String, Any?>? {
         val stats = ImageSearchStats()
         val match = ImageMatcher.findImage(
             prepared, source, rect, TemplateMatchConfig(threshold = threshold), stats, RegionLimitConfig(),
+            stopRequested,
         ) ?: return null
         return matchObject(match, stats)
     }
@@ -464,6 +529,11 @@ class ScriptHost(
     // ------------------------------------------------------------------
 
     private fun findColor(color: Int, region: Map<*, *>?, options: Map<*, *>?): Map<String, Any?>? {
+        val startNanos = System.nanoTime()
+        if (stopSignal()) {
+            logBlockingStopped("findColor", startNanos)
+            return null
+        }
         val rect = rectOf(region)
             ?: return err("INVALID_REGION", "region 需要 {x, y, width, height} 四个有限整数")
         val threshold = options?.get("threshold")?.let { asLong(it) }?.toInt()
@@ -475,7 +545,13 @@ class ScriptHost(
         val source = buffer ?: return err("FRAME_UNAVAILABLE", "没有可用截图帧，请先调用 capture()")
 
         return try {
-            matchColorValue(color, source, rect, threshold)
+            val result = matchColorValue(color, source, rect, threshold, stopRequested = { stopSignal() })
+            if (stopSignal()) {
+                logBlockingStopped("findColor", startNanos)
+                null
+            } else {
+                result
+            }
         } catch (e: IllegalArgumentException) {
             err("INVALID_ARGUMENT", e.message ?: "找色参数非法")
         } catch (e: IllegalStateException) {
@@ -483,16 +559,18 @@ class ScriptHost(
         }
     }
 
-    /** T23 找色核心匹配（findColor 与 waitColor 共用；返回 null 表示未命中）。 */
+    /** T23 找色核心匹配（findColor 与 waitColor 共用；返回 null 表示未命中/stop）。 */
     private fun matchColorValue(
         color: Int,
         source: PixelBuffer,
         rect: Rect,
         threshold: Int,
+        stopRequested: () -> Boolean = { false },
     ): Map<String, Any?>? {
         val stats = ColorSearchStats()
-        val hit = ColorMatcher.findColor(source, color, rect, threshold, stats, RegionLimitConfig())
-            ?: return null
+        val hit = ColorMatcher.findColor(
+            source, color, rect, threshold, stats, RegionLimitConfig(), stopRequested,
+        ) ?: return null
         val searched = stats.searchedRegion
         return linkedMapOf(
             // 稳定字段
@@ -518,6 +596,11 @@ class ScriptHost(
     // ------------------------------------------------------------------
 
     private fun findMultiColor(args: Array<Any?>): Map<String, Any?>? {
+        val startNanos = System.nanoTime()
+        if (stopSignal()) {
+            logBlockingStopped("findMultiColor", startNanos)
+            return null
+        }
         val query = when (val parsed = parseMultiColorQuery(
             args.getOrNull(0), args.getOrNull(1), args.getOrNull(2), asMap(args.getOrNull(3)),
         )) {
@@ -531,7 +614,13 @@ class ScriptHost(
         val source = buffer ?: return err("FRAME_UNAVAILABLE", "没有可用截图帧，请先调用 capture()")
 
         return try {
-            matchMultiColorValue(query, source)
+            val result = matchMultiColorValue(query, source, stopRequested = { stopSignal() })
+            if (stopSignal()) {
+                logBlockingStopped("findMultiColor", startNanos)
+                null
+            } else {
+                result
+            }
         } catch (e: IllegalArgumentException) {
             err("INVALID_ARGUMENT", e.message ?: "多点找色参数非法")
         } catch (e: IllegalStateException) {
@@ -578,8 +667,12 @@ class ScriptHost(
         return MultiColorParse.Ok(MultiColorQuery(firstColor, offsets, rect, threshold, algorithm))
     }
 
-    /** T24 多点找色核心匹配（findMultiColor 与 waitMultiColor 共用；返回 null 表示未命中）。 */
-    private fun matchMultiColorValue(query: MultiColorQuery, source: PixelBuffer): Map<String, Any?>? {
+    /** T24 多点找色核心匹配（findMultiColor 与 waitMultiColor 共用；返回 null 表示未命中/stop）。 */
+    private fun matchMultiColorValue(
+        query: MultiColorQuery,
+        source: PixelBuffer,
+        stopRequested: () -> Boolean = { false },
+    ): Map<String, Any?>? {
         val stats = MultiColorSearchStats()
         val hit = MultiColorMatcher.findMultiColor(
             buffer = source,
@@ -589,6 +682,7 @@ class ScriptHost(
             config = ColorMatchConfig(query.algorithm, query.threshold),
             stats = stats,
             limits = RegionLimitConfig(),
+            stopRequested = stopRequested,
         ) ?: return null
         val searched = stats.searchedRegion
         return linkedMapOf(
@@ -645,21 +739,28 @@ class ScriptHost(
         val stats = WaitStats()
         return executeWait("waitColor", waitOptions, stats) {
             val capture = captureBlocking()
-            val failure = errorInfo(capture)
-            if (failure != null) {
-                WaitPoll.Failed(failure.first, failure.second)
+            if (stopSignal()) {
+                WaitPoll.Miss
             } else {
-                val source = buffer
-                if (source == null) {
-                    WaitPoll.Failed("FRAME_UNAVAILABLE", "没有可用截图帧，请先调用 capture()")
+                val failure = errorInfo(capture)
+                if (failure != null) {
+                    WaitPoll.Failed(failure.first, failure.second)
                 } else {
-                    try {
-                        val hit = matchColorValue(color, source, rect, threshold)
-                        if (hit == null) WaitPoll.Miss else WaitPoll.Hit(hit)
-                    } catch (e: IllegalArgumentException) {
-                        throw WaitAbort("INVALID_ARGUMENT", e.message ?: "找色参数非法")
-                    } catch (e: IllegalStateException) {
-                        throw WaitAbort("FRAME_UNAVAILABLE", e.message ?: "像素缓冲不可用")
+                    val source = buffer
+                    if (source == null) {
+                        WaitPoll.Failed("FRAME_UNAVAILABLE", "没有可用截图帧，请先调用 capture()")
+                    } else {
+                        try {
+                            val hit = matchColorValue(
+                                color, source, rect, threshold, stopRequested = { stopSignal() },
+                            )
+                            if (stopSignal()) WaitPoll.Miss
+                            else if (hit == null) WaitPoll.Miss else WaitPoll.Hit(hit)
+                        } catch (e: IllegalArgumentException) {
+                            throw WaitAbort("INVALID_ARGUMENT", e.message ?: "找色参数非法")
+                        } catch (e: IllegalStateException) {
+                            throw WaitAbort("FRAME_UNAVAILABLE", e.message ?: "像素缓冲不可用")
+                        }
                     }
                 }
             }
@@ -685,21 +786,26 @@ class ScriptHost(
         val stats = WaitStats()
         return executeWait("waitMultiColor", waitOptions, stats) {
             val capture = captureBlocking()
-            val failure = errorInfo(capture)
-            if (failure != null) {
-                WaitPoll.Failed(failure.first, failure.second)
+            if (stopSignal()) {
+                WaitPoll.Miss
             } else {
-                val source = buffer
-                if (source == null) {
-                    WaitPoll.Failed("FRAME_UNAVAILABLE", "没有可用截图帧，请先调用 capture()")
+                val failure = errorInfo(capture)
+                if (failure != null) {
+                    WaitPoll.Failed(failure.first, failure.second)
                 } else {
-                    try {
-                        val hit = matchMultiColorValue(query, source)
-                        if (hit == null) WaitPoll.Miss else WaitPoll.Hit(hit)
-                    } catch (e: IllegalArgumentException) {
-                        throw WaitAbort("INVALID_ARGUMENT", e.message ?: "多点找色参数非法")
-                    } catch (e: IllegalStateException) {
-                        throw WaitAbort("FRAME_UNAVAILABLE", e.message ?: "像素缓冲不可用")
+                    val source = buffer
+                    if (source == null) {
+                        WaitPoll.Failed("FRAME_UNAVAILABLE", "没有可用截图帧，请先调用 capture()")
+                    } else {
+                        try {
+                            val hit = matchMultiColorValue(query, source, stopRequested = { stopSignal() })
+                            if (stopSignal()) WaitPoll.Miss
+                            else if (hit == null) WaitPoll.Miss else WaitPoll.Hit(hit)
+                        } catch (e: IllegalArgumentException) {
+                            throw WaitAbort("INVALID_ARGUMENT", e.message ?: "多点找色参数非法")
+                        } catch (e: IllegalStateException) {
+                            throw WaitAbort("FRAME_UNAVAILABLE", e.message ?: "像素缓冲不可用")
+                        }
                     }
                 }
             }
@@ -733,21 +839,28 @@ class ScriptHost(
         val stats = WaitStats()
         return executeWait("waitImage", waitOptions, stats) {
             val capture = captureBlocking()
-            val failure = errorInfo(capture)
-            if (failure != null) {
-                WaitPoll.Failed(failure.first, failure.second)
+            if (stopSignal()) {
+                WaitPoll.Miss
             } else {
-                val source = buffer
-                if (source == null) {
-                    WaitPoll.Failed("FRAME_UNAVAILABLE", "没有可用截图帧，请先调用 capture()")
+                val failure = errorInfo(capture)
+                if (failure != null) {
+                    WaitPoll.Failed(failure.first, failure.second)
                 } else {
-                    try {
-                        val hit = matchImageValue(prepared, source, rect, threshold)
-                        if (hit == null) WaitPoll.Miss else WaitPoll.Hit(hit)
-                    } catch (e: IllegalArgumentException) {
-                        throw WaitAbort("INVALID_ARGUMENT", e.message ?: "找图参数非法")
-                    } catch (e: IllegalStateException) {
-                        throw WaitAbort("FRAME_UNAVAILABLE", e.message ?: "像素缓冲不可用")
+                    val source = buffer
+                    if (source == null) {
+                        WaitPoll.Failed("FRAME_UNAVAILABLE", "没有可用截图帧，请先调用 capture()")
+                    } else {
+                        try {
+                            val hit = matchImageValue(
+                                prepared, source, rect, threshold, stopRequested = { stopSignal() },
+                            )
+                            if (stopSignal()) WaitPoll.Miss
+                            else if (hit == null) WaitPoll.Miss else WaitPoll.Hit(hit)
+                        } catch (e: IllegalArgumentException) {
+                            throw WaitAbort("INVALID_ARGUMENT", e.message ?: "找图参数非法")
+                        } catch (e: IllegalStateException) {
+                            throw WaitAbort("FRAME_UNAVAILABLE", e.message ?: "像素缓冲不可用")
+                        }
                     }
                 }
             }
@@ -839,7 +952,7 @@ class ScriptHost(
             " x=${it["x"]} y=${it["y"]} score=${it["score"]}"
         } ?: ""
         val elapsed = String.format(java.util.Locale.US, "%.1f", stats.elapsedMs)
-        onLog(
+        logInfo(
             "$name outcome=$outcome pollCount=${stats.pollCount} elapsedMs=$elapsed " +
                 "timeoutMs=${stats.timeoutMs} pollMs=${stats.pollMs} " +
                 "lastError=${stats.lastError ?: "none"}$resultInfo",
@@ -899,7 +1012,11 @@ class ScriptHost(
     // 手势（T13）与节点读取（T12）
     // ------------------------------------------------------------------
 
-    private fun runGesture(start: ((GestureOutcome) -> Unit) -> GestureRequest): Map<String, Any?> {
+    private fun runGesture(
+        apiName: String,
+        start: ((GestureOutcome) -> Unit) -> GestureRequest,
+    ): Map<String, Any?>? {
+        val startNanos = System.nanoTime()
         val latch = CountDownLatch(1)
         val outcome = AtomicReference<GestureOutcome>()
         val request = try {
@@ -910,9 +1027,18 @@ class ScriptHost(
         } catch (e: IllegalArgumentException) {
             return err("INVALID_ARGUMENT", e.message ?: "手势参数非法")
         }
-        val delivered = latch.await(GESTURE_TIMEOUT_MS + GESTURE_WAIT_GRACE_MS, TimeUnit.MILLISECONDS)
+        val delivered = WaitEngine.awaitInterruptible(
+            timeoutMs = GESTURE_TIMEOUT_MS + GESTURE_WAIT_GRACE_MS,
+            stopRequested = { stopSignal() },
+            onCancelled = { runCatching { request.cancel() } },
+            awaitSlice = { sliceMs -> latch.await(sliceMs, TimeUnit.MILLISECONDS) },
+        )
         if (!delivered) {
             runCatching { request.cancel() }
+            if (stopSignal()) {
+                logBlockingStopped(apiName, startNanos)
+                return null
+            }
             return err("GESTURE_TIMEOUT", "手势等待超时（${GESTURE_TIMEOUT_MS}ms）")
         }
         return when (val o = outcome.get()) {
@@ -941,7 +1067,8 @@ class ScriptHost(
      * - 字段非法 -> `INVALID_SELECTOR`；
      * - 未匹配 -> `NODE_NOT_FOUND`。
      */
-    private fun findNodes(selector: Map<*, *>?): Map<String, Any?> {
+    private fun findNodes(selector: Map<*, *>?): Map<String, Any?>? {
+        val startNanos = System.nanoTime()
         if (!ScriptAccessibilityService.isConnected) {
             return err("NOT_CONNECTED", "无障碍服务未连接，无法读取节点")
         }
@@ -949,7 +1076,9 @@ class ScriptHost(
             val limits = nodeLimits(selector)
             val maxResults = (nodeOptionInt(selector, "maxResults") ?: NODE_MAX_RESULTS)
                 .coerceIn(1, NODE_MAX_RESULTS_CAP)
-            when (val result = AccessibilityNodeSelector.find(selector, limits, maxResults)) {
+            when (val result = AccessibilityNodeSelector.find(
+                selector, limits, maxResults, stopRequested = { stopSignal() },
+            )) {
                 is NodeFindResult.Success -> linkedMapOf(
                     "ok" to true,
                     "nodes" to result.handles.map { handle ->
@@ -964,7 +1093,14 @@ class ScriptHost(
                     "maxNodes" to result.stats.maxNodes,
                     "elapsedMs" to result.stats.elapsedMs,
                 )
-                is NodeFindResult.Failure -> err(result.errorCode.name, result.message)
+                is NodeFindResult.Failure -> {
+                    if (result.errorCode == AccessibilityErrorCode.INTERRUPTED) {
+                        logBlockingStopped("findNodes", startNanos)
+                        null
+                    } else {
+                        err(result.errorCode.name, result.message)
+                    }
+                }
             }
         } catch (e: IllegalArgumentException) {
             err("INVALID_ARGUMENT", e.message ?: "节点读取参数非法")
@@ -990,32 +1126,52 @@ class ScriptHost(
 
     /** 解析节点句柄并返回最新节点快照；失效/失败按 `NODE_STALE` 等错误码抛出。 */
     private fun resolveNode(rawHandleId: Any?): Map<String, Any?>? {
+        val startNanos = System.nanoTime()
         val handleId = asLongStrict(rawHandleId)
             ?: return err("INVALID_ARGUMENT", "节点句柄 handleId 需要整数")
-        return when (val result = AccessibilityNodeSelector.resolveHandle(handleId)) {
+        return when (val result = AccessibilityNodeSelector.resolveHandle(
+            handleId, stopRequested = { stopSignal() },
+        )) {
             is NodeHandleResolution.Alive ->
                 nodeObject(result.snapshot, result.handleId, result.locator.path)
             is NodeHandleResolution.Stale -> err("NODE_STALE", result.message)
-            is NodeHandleResolution.Failure -> err(result.errorCode.name, result.message)
+            is NodeHandleResolution.Failure -> {
+                if (result.errorCode == AccessibilityErrorCode.INTERRUPTED) {
+                    logBlockingStopped("refreshNode", startNanos)
+                    null
+                } else {
+                    err(result.errorCode.name, result.message)
+                }
+            }
         }
     }
 
-    private fun isNodeStale(rawHandleId: Any?): Boolean {
+    private fun isNodeStale(rawHandleId: Any?): Boolean? {
         val handleId = asLongStrict(rawHandleId) ?: return true
-        return AccessibilityNodeSelector.resolveHandle(handleId) !is NodeHandleResolution.Alive
+        if (stopSignal()) return null
+        return when (AccessibilityNodeSelector.resolveHandle(
+            handleId, stopRequested = { stopSignal() },
+        )) {
+            is NodeHandleResolution.Failure -> if (stopSignal()) null else true
+            is NodeHandleResolution.Alive -> false
+            is NodeHandleResolution.Stale -> true
+        }
     }
 
     /**
      * T31 节点存在判断：复用 T30 [AccessibilityNodeSelector.exists] 与选择器解析。
      * 未匹配返回 `exists=false`（不写 lastError）；未连接/空选择器/非法字段/选项非法抛既有错误码。
      */
-    private fun exists(selector: Map<*, *>?): Map<String, Any?> {
+    private fun exists(selector: Map<*, *>?): Map<String, Any?>? {
+        val startNanos = System.nanoTime()
         if (!ScriptAccessibilityService.isConnected) {
             return err("NOT_CONNECTED", "无障碍服务未连接，无法判断节点是否存在")
         }
         return try {
             val limits = nodeLimits(selector)
-            when (val result = AccessibilityNodeSelector.exists(selector, limits)) {
+            when (val result = AccessibilityNodeSelector.exists(
+                selector, limits, stopRequested = { stopSignal() },
+            )) {
                 is NodeExistsResult.Success -> linkedMapOf(
                     "ok" to true,
                     "exists" to result.exists,
@@ -1026,7 +1182,14 @@ class ScriptHost(
                     "maxNodes" to result.stats.maxNodes,
                     "elapsedMs" to result.stats.elapsedMs,
                 )
-                is NodeExistsResult.Failure -> err(result.errorCode.name, result.message)
+                is NodeExistsResult.Failure -> {
+                    if (result.errorCode == AccessibilityErrorCode.INTERRUPTED) {
+                        logBlockingStopped("exists", startNanos)
+                        null
+                    } else {
+                        err(result.errorCode.name, result.message)
+                    }
+                }
             }
         } catch (e: IllegalArgumentException) {
             err("INVALID_ARGUMENT", e.message ?: "节点存在查询参数非法")
@@ -1107,24 +1270,35 @@ class ScriptHost(
                 stopRequested = { stopSignal() },
                 stats = stats,
                 poll = {
-                    when (val check = AccessibilityNodeSelector.exists(selector, limits)) {
+                    when (val check = AccessibilityNodeSelector.exists(
+                        selector, limits, stopRequested = { stopSignal() },
+                    )) {
                         is NodeExistsResult.Failure ->
-                            WaitPoll.Failed(check.errorCode.name, check.message)
-                        is NodeExistsResult.Success -> {
-                            if (!check.exists) {
+                            if (check.errorCode == AccessibilityErrorCode.INTERRUPTED || stopSignal()) {
                                 WaitPoll.Miss
                             } else {
-                                when (val found = AccessibilityNodeSelector.find(selector, limits, 1)) {
+                                WaitPoll.Failed(check.errorCode.name, check.message)
+                            }
+                        is NodeExistsResult.Success -> {
+                            if (!check.exists || stopSignal()) {
+                                WaitPoll.Miss
+                            } else {
+                                when (val found = AccessibilityNodeSelector.find(
+                                    selector, limits, 1, stopRequested = { stopSignal() },
+                                )) {
                                     is NodeFindResult.Success -> {
                                         val handle = found.handles.firstOrNull()
-                                        if (handle == null) {
+                                        if (handle == null || stopSignal()) {
                                             WaitPoll.Miss
                                         } else {
                                             WaitPoll.Hit(nodeObject(handle.snapshot, handle.handleId, handle.locator.path))
                                         }
                                     }
                                     is NodeFindResult.Failure -> {
-                                        if (found.errorCode == AccessibilityErrorCode.NODE_NOT_FOUND) {
+                                        if (found.errorCode == AccessibilityErrorCode.NODE_NOT_FOUND ||
+                                            found.errorCode == AccessibilityErrorCode.INTERRUPTED ||
+                                            stopSignal()
+                                        ) {
                                             WaitPoll.Miss
                                         } else {
                                             WaitPoll.Failed(found.errorCode.name, found.message)
@@ -1161,7 +1335,7 @@ class ScriptHost(
             " handleId=${it["handleId"]} text=${it["text"]}"
         } ?: ""
         val elapsed = String.format(java.util.Locale.US, "%.1f", stats.elapsedMs)
-        onLog(
+        logInfo(
             "waitExist outcome=$outcome pollCount=${stats.pollCount} elapsedMs=$elapsed " +
                 "timeoutMs=${stats.timeoutMs} pollMs=${stats.pollMs} " +
                 "lastError=${stats.lastError ?: "none"}$resultInfo",
@@ -1181,11 +1355,11 @@ class ScriptHost(
             value
         } catch (e: WaitAbort) {
             val message = e.message ?: "sleep 参数非法"
-            onLog("sleep outcome=invalid error=${e.code}: $message")
+            logWarn("sleep outcome=invalid error=${e.code}: $message")
             return err(e.code, message)
         } catch (e: IllegalArgumentException) {
             val message = e.message ?: "sleep 参数非法"
-            onLog("sleep outcome=invalid error=INVALID_ARGUMENT: $message")
+            logWarn("sleep outcome=invalid error=INVALID_ARGUMENT: $message")
             return err("INVALID_ARGUMENT", message)
         }
         val startNanos = System.nanoTime()
@@ -1193,7 +1367,7 @@ class ScriptHost(
         val elapsedMs = (System.nanoTime() - startNanos) / 1_000_000.0
         val outcome = if (completed) "done" else "stopped"
         val elapsed = String.format(java.util.Locale.US, "%.1f", elapsedMs)
-        onLog("sleep outcome=$outcome requestedMs=$ms elapsedMs=$elapsed")
+        logInfo("sleep outcome=$outcome requestedMs=$ms elapsedMs=$elapsed")
         return linkedMapOf(
             "ok" to true,
             "requestedMs" to ms,
@@ -1203,28 +1377,34 @@ class ScriptHost(
     }
 
     /** T32：点击节点（委托 core-a11y `performAction(ACTION_CLICK)`，失败按 bounds 坐标点击回退）。 */
-    private fun nodeClick(rawHandleId: Any?): Map<String, Any?> {
+    private fun nodeClick(rawHandleId: Any?): Map<String, Any?>? {
         val handleId = asLongStrict(rawHandleId)
             ?: return err("INVALID_ARGUMENT", "节点句柄 handleId 需要整数")
-        return nodeActionResult(AccessibilityNodeSelector.click(handleId))
+        return nodeActionResult(
+            "nodeClick",
+            AccessibilityNodeSelector.click(handleId, stopRequested = { stopSignal() }),
+        )
     }
 
     /** T32：向可编辑节点写文本（参数校验 + 委托 core-a11y `ACTION_SET_TEXT`）。 */
-    private fun nodeSetText(rawHandleId: Any?, rawText: Any?): Map<String, Any?> {
+    private fun nodeSetText(rawHandleId: Any?, rawText: Any?): Map<String, Any?>? {
         val handleId = asLongStrict(rawHandleId)
             ?: return err("INVALID_ARGUMENT", "节点句柄 handleId 需要整数")
         if (rawText !is String) {
             return err("INVALID_ARGUMENT", "setText(text) 需要字符串参数")
         }
-        return nodeActionResult(AccessibilityNodeSelector.setText(handleId, rawText))
+        return nodeActionResult(
+            "nodeSetText",
+            AccessibilityNodeSelector.setText(handleId, rawText, stopRequested = { stopSignal() }),
+        )
     }
 
-    private fun nodeActionResult(result: NodeActionResult): Map<String, Any?> {
+    private fun nodeActionResult(apiName: String, result: NodeActionResult): Map<String, Any?>? {
         return when (result) {
             is NodeActionResult.Success -> {
                 val reason = result.fallbackReason ?: "none"
                 val elapsed = String.format(java.util.Locale.US, "%.1f", result.elapsedMs)
-                onLog(
+                logInfo(
                     "node ${result.action} outcome=success handleId=${result.handleId} " +
                         "method=${result.method} fallback=${result.fallback} fallbackReason=$reason " +
                         "elapsedMs=$elapsed",
@@ -1245,17 +1425,25 @@ class ScriptHost(
             is NodeActionResult.Failure -> {
                 val reason = result.fallbackReason ?: "none"
                 val elapsed = String.format(java.util.Locale.US, "%.1f", result.elapsedMs)
-                onLog(
-                    "node action outcome=failure handleId=${result.handleId} " +
-                        "code=${result.errorCode.name} fallback=${result.fallback} fallbackReason=$reason " +
-                        "elapsedMs=$elapsed ${result.message}",
-                )
-                val detail = if (result.fallback || result.fallbackReason != null) {
-                    "${result.message}（fallback=${result.fallback}, fallbackReason=$reason）"
+                if (result.errorCode == AccessibilityErrorCode.INTERRUPTED) {
+                    logInfo(
+                        "node action outcome=stopped api=$apiName handleId=${result.handleId} " +
+                            "fallback=${result.fallback} fallbackReason=$reason elapsedMs=$elapsed",
+                    )
+                    null
                 } else {
-                    result.message
+                    logWarn(
+                        "node action outcome=failure handleId=${result.handleId} " +
+                            "code=${result.errorCode.name} fallback=${result.fallback} fallbackReason=$reason " +
+                            "elapsedMs=$elapsed ${result.message}",
+                    )
+                    val detail = if (result.fallback || result.fallbackReason != null) {
+                        "${result.message}（fallback=${result.fallback}, fallbackReason=$reason）"
+                    } else {
+                        result.message
+                    }
+                    err(result.errorCode.name, detail)
                 }
-                err(result.errorCode.name, detail)
             }
         }
     }
@@ -1291,13 +1479,15 @@ class ScriptHost(
     // 截图帧获取（阻塞脚本线程，回调固定在主线程）
     // ------------------------------------------------------------------
 
-    private fun captureBlocking(): Map<String, Any?> {
+    private fun captureBlocking(): Map<String, Any?>? {
+        if (stopSignal()) return null
         if (!ScriptAccessibilityService.isConnected) {
             return err("NOT_CONNECTED", "无障碍服务未连接，无法截图")
         }
         val latch = CountDownLatch(1)
         val ref = AtomicReference<Map<String, Any?>>()
-        ScreenshotCache.get(forceRefresh = true, timeoutMs = FRAME_TIMEOUT_MS) { result ->
+        var request: ScreenshotCacheRequest? = null
+        request = ScreenshotCache.get(forceRefresh = true, timeoutMs = FRAME_TIMEOUT_MS) { result ->
             ref.set(
                 when (result) {
                     is ScreenshotCacheResult.Frame -> {
@@ -1317,8 +1507,17 @@ class ScriptHost(
             )
             latch.countDown()
         }
-        val delivered = latch.await(FRAME_TIMEOUT_MS + FRAME_WAIT_GRACE_MS, TimeUnit.MILLISECONDS)
-        if (!delivered) return err("SCREENSHOT_TIMEOUT", "截图等待超时（${FRAME_TIMEOUT_MS}ms）")
+        val delivered = WaitEngine.awaitInterruptible(
+            timeoutMs = FRAME_TIMEOUT_MS + FRAME_WAIT_GRACE_MS,
+            stopRequested = { stopSignal() },
+            onCancelled = { runCatching { request?.cancel() } },
+            awaitSlice = { sliceMs -> latch.await(sliceMs, TimeUnit.MILLISECONDS) },
+        )
+        if (!delivered) {
+            if (stopSignal()) return null
+            return err("SCREENSHOT_TIMEOUT", "截图等待超时（${FRAME_TIMEOUT_MS}ms）")
+        }
+        if (stopSignal()) return null
         return ref.get() ?: err("SCREENSHOT_TIMEOUT", "截图未回调")
     }
 

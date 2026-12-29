@@ -68,7 +68,15 @@ sealed class NodeReadResult {
  * - 系统节点在遍历结束后回收，返回的快照不持有系统对象。
  */
 object AccessibilityNodeReader {
-    fun readActiveWindow(limits: NodeReadLimits = NodeReadLimits()): NodeReadResult {
+    /**
+     * T54：读取当前活动窗口节点树；[stopRequested] 每访问一个节点前检查一次，停止信号到达时
+     * 提前结束并返回 [AccessibilityErrorCode.INTERRUPTED]（宿主将其映射为脚本阻塞 API 的 stop 返回，
+     * 不向脚本抛宿主错误）。默认 `{ false }` 保持既有行为。
+     */
+    fun readActiveWindow(
+        limits: NodeReadLimits = NodeReadLimits(),
+        stopRequested: () -> Boolean = { false },
+    ): NodeReadResult {
         val startNanos = System.nanoTime()
         val service = ScriptAccessibilityService.instance
         if (service == null) {
@@ -121,9 +129,20 @@ object AccessibilityNodeReader {
             )
         }
 
-        val traversal = Traversal(limits)
+        val traversal = Traversal(limits, stopRequested)
         try {
             val snapshotRoot = traversal.visit(root, 0)
+            if (traversal.stopped) {
+                return fail(
+                    AccessibilityErrorCode.INTERRUPTED,
+                    "节点树读取被停止信号中断",
+                    startNanos,
+                    limits,
+                    nodeCount = traversal.visited,
+                    maxDepthReached = traversal.maxDepthReached,
+                    truncated = traversal.truncated,
+                )
+            }
             if (snapshotRoot == null) {
                 return fail(
                     AccessibilityErrorCode.NODE_ROOT_UNAVAILABLE,
@@ -173,12 +192,21 @@ object AccessibilityNodeReader {
         return out
     }
 
-    private class Traversal(private val limits: NodeReadLimits) {
+    private class Traversal(
+        private val limits: NodeReadLimits,
+        private val stopRequested: () -> Boolean,
+    ) {
         var visited = 0
         var maxDepthReached = 0
         var truncated = false
+        var stopped = false
 
         fun visit(node: AccessibilityNodeInfo, depth: Int): AccessibilityNodeSnapshot? {
+            if (stopped) return null
+            if (stopRequested()) {
+                stopped = true
+                return null
+            }
             if (visited >= limits.maxNodes) {
                 truncated = true
                 return null
@@ -195,11 +223,16 @@ object AccessibilityNodeReader {
                     truncated = true
                 } else {
                     for (i in 0 until childCount) {
+                        if (stopped) break
+                        if (stopRequested()) {
+                            stopped = true
+                            break
+                        }
                         val child = runCatching { node.getChild(i) }.getOrNull() ?: continue
                         try {
                             val childSnapshot = visit(child, depth + 1)
                             if (childSnapshot == null) {
-                                truncated = true
+                                if (!stopped) truncated = true
                                 break
                             }
                             children += childSnapshot

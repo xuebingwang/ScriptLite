@@ -66,6 +66,8 @@ class QuickJsScriptEngine(
 
     private val closed = AtomicBoolean(false)
     private val stopRequested = AtomicBoolean(false)
+    @Volatile
+    private var stopRequestedAtNanosValue: Long = -1L
     private val evaluationMutex = Mutex()
     private val definedBindings = LinkedHashSet<String>()
     private val sealed = AtomicBoolean(false)
@@ -86,6 +88,14 @@ class QuickJsScriptEngine(
      */
     val isStopRequested: Boolean
         get() = stopRequested.get()
+
+    /**
+     * T54：本轮首次 [stop] 调用时的 `System.nanoTime()`（未收到停止信号时为 -1）。
+     * 供宿主在阻塞 API 退出时统计 stop 响应时间；重复 [stop] 不重置首次时间戳，
+     * 每次新的求值开始时重置。
+     */
+    val stopRequestedAtNanos: Long
+        get() = stopRequestedAtNanosValue
 
     val memoryUsedSize: Long
         get() = if (isClosed) 0L else quickJs.memoryUsage.memoryUsedSize
@@ -188,11 +198,14 @@ class QuickJsScriptEngine(
     ): Unit = runEvaluation(source, fileName, timeoutMs) { qjs -> qjs.evaluate<Unit>(source, fileName) }
 
     /**
-     * 停止当前执行中的脚本（任意线程可调用）。
+     * 停止当前执行中的脚本（任意线程可调用，可重复调用：首次记录 [stopRequestedAtNanos]，
+     * 后续只幂等重发中断，不改变首次时间戳、不抛异常）。
      * 内部只调用 `interruptEvaluation()`；是否识别为“被停止”由宿主标志决定。
      */
     fun stop() {
-        stopRequested.set(true)
+        if (stopRequested.compareAndSet(false, true)) {
+            stopRequestedAtNanosValue = System.nanoTime()
+        }
         if (!isClosed) {
             runCatching { quickJs.interruptEvaluation() }
         }
@@ -214,8 +227,9 @@ class QuickJsScriptEngine(
         require(timeoutMs == null || timeoutMs >= 0) { "timeoutMs 不能为负数: $timeoutMs" }
         return evaluationMutex.withLock {
             checkOpen()
-            // 新一次执行视为新的生命周期；stop 只作用于当前正在执行的脚本。
+            // 新一次执行视为新的生命周期；stop/timestamp 只作用于当前正在执行的脚本。
             stopRequested.set(false)
+            stopRequestedAtNanosValue = -1L
             val effectiveTimeoutMs = timeoutMs ?: config.evaluationTimeoutMillis
             val timeoutEnabled = effectiveTimeoutMs > 0
             quickJs.evaluationTimeoutMillis = if (timeoutEnabled) effectiveTimeoutMs else 0

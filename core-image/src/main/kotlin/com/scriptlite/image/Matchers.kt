@@ -173,6 +173,7 @@ internal class NccMatcher {
         template: PreparedTemplate,
         threshold: Double,
         stats: SearchStats? = null,
+        stopRequested: () -> Boolean = { false },
     ): MatchResult? {
         val full = template.levels.last()
         if (full.isFlat || full.width > region.width || full.height > region.height) return null
@@ -228,10 +229,12 @@ internal class NccMatcher {
             val cands = ArrayList<Candidate>(256)
             var pruned = 0L
             for (y in 0 .. maxY) {
+                if (stopRequested()) return null
                 val topRow = y * stride
                 val bottomRow = (y + th) * stride
                 val baseRow = y * rw
                 for (x in 0 .. maxX) {
+                    if ((x and 63) == 0 && stopRequested()) return null
                     val xr = x + tw
                     val br = bottomRow + xr
                     val sum = integral[br] - integral[topRow + xr] - integral[bottomRow + x] + integral[topRow + x]
@@ -305,6 +308,7 @@ internal class NccMatcher {
             val maxY = rh - th
             val next = ArrayList<Candidate>(current.size)
             for (c in current) {
+                if (stopRequested()) return null
                 val cx = c.x * 2
                 val cy = c.y * 2
                 val x0 = max(0, cx - REFINE_RADIUS)
@@ -314,8 +318,10 @@ internal class NccMatcher {
                 if (x0 > x1 || y0 > y1) continue
                 var best: Candidate? = null
                 for (y in y0 .. y1) {
+                    if (stopRequested()) return null
                     val baseRow = y * rw
                     for (x in x0 .. x1) {
+                        if (stopRequested()) return null
                         val base = baseRow + x
                         var sumI = 0L
                         var sumI2 = 0L
@@ -361,6 +367,7 @@ internal class SadMatcher {
         template: PreparedTemplate,
         threshold: Double,
         stats: SearchStats? = null,
+        stopRequested: () -> Boolean = { false },
     ): MatchResult? {
         val full = template.levels.last()
         if (full.width > region.width || full.height > region.height) return null
@@ -398,8 +405,10 @@ internal class SadMatcher {
             val cands = ArrayList<Candidate>(256)
             var pruned = 0L
             for (y in 0 .. maxY) {
+                if (stopRequested()) return null
                 val baseRow = y * rw
                 for (x in 0 .. maxX) {
+                    if ((x and 63) == 0 && stopRequested()) return null
                     val base = baseRow + x
                     var err = 0.0
                     var k = 0
@@ -455,6 +464,7 @@ internal class SadMatcher {
             val fullRange = n * 255.0
             val next = ArrayList<Candidate>(current.size)
             for (c in current) {
+                if (stopRequested()) return null
                 val cx = c.x * 2
                 val cy = c.y * 2
                 val x0 = max(0, cx - REFINE_RADIUS)
@@ -464,8 +474,10 @@ internal class SadMatcher {
                 if (x0 > x1 || y0 > y1) continue
                 var best: Candidate? = null
                 for (y in y0 .. y1) {
+                    if (stopRequested()) return null
                     val baseRow = y * rw
                     for (x in x0 .. x1) {
+                        if (stopRequested()) return null
                         val base = baseRow + x
                         var err = 0
                         for (k in 0 until n) {

@@ -157,7 +157,8 @@ object ColorMatcher {
      * 简洁重载：`threshold` 为 [ColorMatchAlgorithm.CHANNEL_TOLERANCE] 每通道容差（0..255，默认 10）。
      * 需要欧氏距离/相似度百分比时请使用 [ColorMatchConfig] 重载。
      *
-     * @return 命中点（源图绝对坐标与 score）；未找到返回 `null`
+     * @param stopRequested T54 停止信号（行/列扫描检查）；收到停止立即返回 `null`，不抛宿主错误
+     * @return 命中点（源图绝对坐标与 score）；未找到或 stop 返回 `null`
      * @throws IllegalArgumentException region 为空/完全越界、threshold 越界或 maxResults 非法
      * @throws IllegalStateException buffer 已释放
      */
@@ -168,6 +169,7 @@ object ColorMatcher {
         threshold: Int = DEFAULT_THRESHOLD,
         stats: ColorSearchStats? = null,
         limits: RegionLimitConfig = RegionLimitConfig(),
+        stopRequested: () -> Boolean = { false },
     ): MatchPoint? = findColor(
         buffer = buffer,
         color = color,
@@ -175,12 +177,14 @@ object ColorMatcher {
         config = ColorMatchConfig(ColorMatchAlgorithm.CHANNEL_TOLERANCE, threshold.toDouble()),
         stats = stats,
         limits = limits,
+        stopRequested = stopRequested,
     )
 
     /**
      * 在 [buffer] 的 [region] 内查找与 [color] 匹配的首个像素（行优先，支持三种阈值算法）。
      *
-     * @return 命中点（源图绝对坐标与 score）；未找到返回 `null`
+     * @param stopRequested T54 停止信号（行/列扫描检查）；收到停止立即返回 `null`，不抛宿主错误
+     * @return 命中点（源图绝对坐标与 score）；未找到或 stop 返回 `null`
      * @throws IllegalArgumentException region 为空/完全越界或 config 参数越界
      * @throws IllegalStateException buffer 已释放
      */
@@ -191,7 +195,11 @@ object ColorMatcher {
         config: ColorMatchConfig,
         stats: ColorSearchStats? = null,
         limits: RegionLimitConfig = RegionLimitConfig(),
-    ): MatchPoint? = scan(buffer, color, region, config, maxResults = 1, stats = stats, limits = limits).firstOrNull()
+        stopRequested: () -> Boolean = { false },
+    ): MatchPoint? = scan(
+        buffer, color, region, config, maxResults = 1, stats = stats, limits = limits,
+        stopRequested = stopRequested,
+    ).firstOrNull()
 
     /**
      * 在 [buffer] 的 [region] 内查找**所有**与 [color] 匹配的像素（行优先顺序，支持多结果扩展）。
@@ -199,7 +207,8 @@ object ColorMatcher {
      * 简洁重载：`threshold` 为每通道容差；[maxResults] 为最多返回数量（默认 1000，`0` 表示不限制，
      * 大区域纯色时请谨慎使用 0 以免结果列表过大）。
      *
-     * @return 命中点列表（源图绝对坐标与 score）；未找到返回空列表
+     * @param stopRequested T54 停止信号（行/列扫描检查）；收到停止立即返回已收集结果并结束扫描
+     * @return 命中点列表（源图绝对坐标与 score）；未找到或 stop 后可能为空列表
      * @throws IllegalArgumentException region 为空/完全越界、threshold 越界或 maxResults 为负
      * @throws IllegalStateException buffer 已释放
      */
@@ -211,6 +220,7 @@ object ColorMatcher {
         maxResults: Int = DEFAULT_MAX_RESULTS,
         stats: ColorSearchStats? = null,
         limits: RegionLimitConfig = RegionLimitConfig(),
+        stopRequested: () -> Boolean = { false },
     ): List<MatchPoint> = findAllColors(
         buffer = buffer,
         color = color,
@@ -219,13 +229,15 @@ object ColorMatcher {
         maxResults = maxResults,
         stats = stats,
         limits = limits,
+        stopRequested = stopRequested,
     )
 
     /**
      * 在 [buffer] 的 [region] 内查找所有匹配像素（行优先顺序，支持三种阈值算法）。
      *
      * @param maxResults 最多返回数量；`0` 表示不限制（大区域纯色时注意内存）
-     * @return 命中点列表；未找到返回空列表
+     * @param stopRequested T54 停止信号（行/列扫描检查）；收到停止立即返回已收集结果并结束扫描
+     * @return 命中点列表；未找到或 stop 后可能为空列表
      */
     fun findAllColors(
         buffer: PixelBuffer,
@@ -235,7 +247,8 @@ object ColorMatcher {
         maxResults: Int = DEFAULT_MAX_RESULTS,
         stats: ColorSearchStats? = null,
         limits: RegionLimitConfig = RegionLimitConfig(),
-    ): List<MatchPoint> = scan(buffer, color, region, config, maxResults, stats, limits)
+        stopRequested: () -> Boolean = { false },
+    ): List<MatchPoint> = scan(buffer, color, region, config, maxResults, stats, limits, stopRequested)
 
     /**
      * 单像素匹配判断（供 T24 偏移点校验等复用）；alpha 忽略，config 语义与 [findColor] 一致。
@@ -352,6 +365,7 @@ object ColorMatcher {
         maxResults: Int,
         stats: ColorSearchStats?,
         limits: RegionLimitConfig,
+        stopRequested: () -> Boolean = { false },
     ): List<MatchPoint> {
         stats?.reset()
         stats?.maxScanPixels = limits.maxScanPixels
@@ -402,6 +416,7 @@ object ColorMatcher {
                     // 通道差为整数，diff <= threshold 等价于 diff <= floor(threshold)
                     val limit = floor(config.threshold).toInt().coerceIn(0, 255)
                     rows@ for (y in top until bottom) {
+                        if (stopRequested()) break@rows
                         val rowBase = y * stride
                         for (x in left until right) {
                             val c = pixels[rowBase + x]
@@ -423,6 +438,7 @@ object ColorMatcher {
                 ColorMatchAlgorithm.EUCLIDEAN_DISTANCE -> {
                     val limitSq = config.threshold * config.threshold + EPS
                     rows@ for (y in top until bottom) {
+                        if (stopRequested()) break@rows
                         val rowBase = y * stride
                         for (x in left until right) {
                             val c = pixels[rowBase + x]
@@ -445,6 +461,7 @@ object ColorMatcher {
                     val allowedDistance = (1.0 - config.threshold / 100.0) * MAX_EUCLIDEAN_DISTANCE
                     val limitSq = allowedDistance * allowedDistance + EPS
                     rows@ for (y in top until bottom) {
+                        if (stopRequested()) break@rows
                         val rowBase = y * stride
                         for (x in left until right) {
                             val c = pixels[rowBase + x]

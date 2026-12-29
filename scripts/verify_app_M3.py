@@ -383,7 +383,11 @@ def read_status_and_logs():
                 log_text = n["text"]
     assert status is not None, f"未读到状态文本；当前文本={texts(nodes)[:40]}"
     assert log_text is not None, f"未读到日志文本；当前文本={texts(nodes)[:40]}"
-    lines = [ln for ln in log_text.split("\n") if ln.strip() and ln.strip() != "日志："]
+    lines = [
+        re.sub(r"^\[\d{2}:\d{2}:\d{2}\.\d{3}\]\[(?:INFO|WARN|ERROR)\] ", "", ln)
+        for ln in log_text.split("\n")
+        if ln.strip() and ln.strip() != "日志："
+    ]
     if lines and lines[0].strip() in ("日志：", "日志：（脚本没有输出日志）"):
         lines = lines[1:]
     return status, lines

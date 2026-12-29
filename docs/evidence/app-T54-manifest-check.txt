@@ -1,0 +1,19 @@
+== ScriptLite :app T54 Manifest / 阻塞中断核对 ==
+apk: app/build/outputs/apk/debug/app-debug.apk
+
+PASS: versionName == 0.2.0-alpha -> 0.2.0-alpha
+PASS: application-label == ScriptLite -> application-label:'ScriptLite'
+PASS: 仅 SYSTEM_ALERT_WINDOW -> ["uses-permission: name='android.permission.SYSTEM_ALERT_WINDOW'"]
+PASS: merged manifest 无 INTERNET 权限
+PASS: WaitEngine 提供统一 awaitInterruptible 分片机制且保留 T42 sleep/waitFor 复用
+PASS: ScriptHost.captureBlocking/runGesture 统一使用 WaitEngine.awaitInterruptible + 取消请求 -> 2
+PASS: ScriptHost 图色/节点/等待/延时全部接入 stopSignal 检查点
+PASS: ScriptHost stop 语义：INTERRUPTED 返回 null/无宿主错误并记 outcome=stopped
+PASS: core-image 匹配循环带 stop 检查点（findImage/findColor/findMultiColor）
+PASS: core-a11y 节点遍历/手势回退带 stop 检查点（不新增跨模块依赖）
+PASS: QuickJsScriptEngine：首次 stop 时间戳、重复 stop 幂等、每次求值重置
+PASS: ScriptDetailActivity 支持重复 stop/结束后 stop 可观测（含响应耗时）
+PASS: 公开 API 白名单保持 20 项不变 -> ['log', 'isConnected', 'screenSize', 'capture', 'findImage', 'findImageJson', 'findColor', 'findMultiColor', 'waitColor', 'waitMultiColor', 'waitImage', 'findNodes', 'refreshNode', 'isNodeStale', 'exists', 'waitExist', 'click', 'swipe', 'longPress', 'sleep']
+PASS: 无新增自检页/OpenCV/新依赖（quickjs 仍为 1.1.4）
+PASS: app 复用既有 core 模块（未新增模块依赖）
+PASS: ScriptDetailActivity exported=false

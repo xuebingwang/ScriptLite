@@ -270,7 +270,11 @@ def find_page_text(prefix, max_scrolls=22):
 def read_finished_status_and_logs():
     log_text = find_page_text("日志：")
     status = find_page_text("状态：")
-    lines = [ln for ln in log_text.split("\n") if ln.strip() and ln.strip() != "日志："]
+    lines = [
+        re.sub(r"^\[\d{2}:\d{2}:\d{2}\.\d{3}\]\[(?:INFO|WARN|ERROR)\] ", "", ln)
+        for ln in log_text.split("\n")
+        if ln.strip() and ln.strip() != "日志："
+    ]
     if lines and lines[0].strip() == "日志：":
         lines = lines[1:]
     return status, lines

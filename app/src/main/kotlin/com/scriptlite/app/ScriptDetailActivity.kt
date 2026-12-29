@@ -3,13 +3,18 @@ package com.scriptlite.app
 import android.app.Activity
 import android.graphics.Typeface
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.text.method.ScrollingMovementMethod
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import com.scriptlite.script.QuickJsScriptEngine
 import com.scriptlite.script.ScriptEngineConfig
+import com.scriptlite.script.ScriptEvaluationException
 import com.scriptlite.script.ScriptException
+import com.scriptlite.script.ScriptStoppedException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -17,7 +22,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.Collections
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * M2/M3 脚本详情 / 执行入口：展示本地脚本文件信息与内容预览，并可直接执行。
@@ -41,7 +46,19 @@ class ScriptDetailActivity : Activity() {
     private lateinit var logText: TextView
     private lateinit var runButton: TextView
     private lateinit var stopButton: TextView
+    private lateinit var clearLogButton: TextView
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val renderScheduled = AtomicBoolean(false)
+    private var activeLogBuffer = ScriptLogBuffer()
+    @Volatile
+    private var currentRunId = 0
+    @Volatile
+    private var stopRequestCount = 0
+    @Volatile
+    private var firstStopRequestedAtMs = -1L
+    private var logCleared = false
+    private var scriptFinished = false
     @Volatile
     private var running = false
     @Volatile
@@ -59,6 +76,8 @@ class ScriptDetailActivity : Activity() {
     }
 
     override fun onDestroy() {
+        currentRunId++
+        mainHandler.removeCallbacksAndMessages(null)
         scope.cancel()
         super.onDestroy()
     }
@@ -119,8 +138,23 @@ class ScriptDetailActivity : Activity() {
             id = R.id.script_detail_log
             contentDescription = "脚本执行日志"
             typeface = Typeface.MONOSPACE
+            // T54/T55：固定高度可滚动日志面板，实时追加不会挤压下方执行/停止按钮；
+            // 大日志文本仍完整保留在节点中，由 ScriptLogBuffer 做上限保护。
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(240),
+            )
+            movementMethod = ScrollingMovementMethod()
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+            setBackgroundColor(Palette.background)
         }
         page.addView(logText)
+
+        clearLogButton = horizontalButton("清空日志", primary = false) { clearLogs() }.apply {
+            id = R.id.script_detail_log_clear
+            contentDescription = "清空日志按钮"
+        }
+        page.addView(clearLogButton)
 
         runButton = horizontalButton("执行脚本", primary = true) { runScript(file) }.apply {
             id = R.id.script_detail_run
@@ -130,7 +164,7 @@ class ScriptDetailActivity : Activity() {
         stopButton = horizontalButton("停止脚本", primary = false) { requestStop() }.apply {
             id = R.id.script_detail_stop
             contentDescription = "停止脚本按钮"
-            isEnabled = false
+            // T54：始终可点击，便于重复 stop 与脚本结束后的 stop 请求可观测（未执行时忽略）。
             alpha = 0.5f
         }
         page.addView(stopButton)
@@ -154,23 +188,33 @@ class ScriptDetailActivity : Activity() {
         if (running) return
         running = true
         engineRef = null
+        stopRequestCount = 0
+        firstStopRequestedAtMs = -1L
+        val runId = ++currentRunId
+        val buffer = ScriptLogBuffer()
+        activeLogBuffer = buffer
+        logCleared = false
+        scriptFinished = false
         runButton.isEnabled = false
         runButton.alpha = 0.6f
-        stopButton.isEnabled = true
         stopButton.alpha = 1f
         statusText.text = "状态：准备截图帧…"
         logText.text = "日志：-"
 
         val source = LocalLibrary.readText(file)
-        val logs = Collections.synchronizedList(mutableListOf<String>())
 
         // 追加 `void 0` 保证脚本完成值为 undefined，使 evaluate<Unit> 稳定成功
         // （否则脚本最后一个表达式的返回值会触发 long -> Unit 转换失败）。
         val runnableSource = source + "\n;void 0;\n"
 
         scope.launch {
-            val host = ScriptHost(this@ScriptDetailActivity) { message -> logs += message }
+            val host = ScriptHost(applicationContext) { entry ->
+                // T55：日志按回调顺序先进入线程安全有界缓冲，再在主线程增量刷新 UI。
+                buffer.append(entry)
+                scheduleLogRender(runId, buffer)
+            }
             var statusLine = "状态：执行失败（未知错误）"
+            var stoppedByUser = false
             try {
                 // 脚本求值必须在后台线程：quickjs-kt 的 evaluate 在调用者协程上下文执行，
                 // 而宿主绑定会等待投递到主线程的截图/手势回调，若在主线程求值会互相等待导致超时。
@@ -197,8 +241,11 @@ class ScriptDetailActivity : Activity() {
                             "状态：执行完成（超时上限 ${TIMEOUT_MS}ms）\n提示：截图帧不可用（$beginError）"
                         }
                     } catch (e: ScriptException) {
-                        "状态：执行失败（${e::class.simpleName}）：${e.message}"
+                        stoppedByUser = e is ScriptStoppedException
+                        host.logError(exceptionLogSummary(e))
+                        formatExceptionStatus(e)
                     } catch (t: Throwable) {
+                        host.logError(exceptionLogSummary(t))
                         "状态：执行失败（${t::class.simpleName}）：${t.message}"
                     } finally {
                         engineRef = null
@@ -209,26 +256,112 @@ class ScriptDetailActivity : Activity() {
             } catch (t: Throwable) {
                 statusLine = "状态：执行失败（${t::class.simpleName}）：${t.message}"
             }
-            statusText.text = statusLine
-            logText.text = if (logs.isEmpty()) {
-                "日志：（脚本没有输出日志）"
-            } else {
-                "日志：\n" + logs.joinToString("\n")
+            if (stoppedByUser && stopRequestCount > 0) {
+                val responseMs = if (firstStopRequestedAtMs > 0L) {
+                    (System.currentTimeMillis() - firstStopRequestedAtMs).coerceAtLeast(0L)
+                } else {
+                    -1L
+                }
+                statusLine += "（stop 请求 ${stopRequestCount} 次，响应耗时 ${responseMs}ms）"
             }
+            statusText.text = statusLine
+            scriptFinished = true
+            // 结束时兜底刷新一次，确保异常/停止路径下日志不丢。
+            renderLogs(runId, buffer)
             running = false
             runButton.isEnabled = true
             runButton.alpha = 1f
-            stopButton.isEnabled = false
             stopButton.alpha = 0.5f
         }
     }
 
-    /** T26/T42/T54：用户点击“停止脚本”，向当前引擎发出 stop 信号（等待/延时类 API 在 50ms 分片内快速退出）。 */
+    private fun scheduleLogRender(runId: Int, buffer: ScriptLogBuffer) {
+        if (runId != currentRunId) return
+        if (!renderScheduled.compareAndSet(false, true)) return
+        mainHandler.post {
+            renderScheduled.set(false)
+            if (runId != currentRunId) return@post
+            renderLogs(runId, buffer)
+        }
+    }
+
+    private fun renderLogs(runId: Int = currentRunId, buffer: ScriptLogBuffer = activeLogBuffer) {
+        if (runId != currentRunId) return
+        val snapshot = buffer.snapshot()
+        if (snapshot.entries.isEmpty()) {
+            logText.text = when {
+                logCleared -> "日志：（已清空）"
+                scriptFinished -> "日志：（脚本没有输出日志）"
+                else -> "日志：-"
+            }
+            return
+        }
+        val text = buildString {
+            append("日志：\n")
+            snapshot.entries.forEachIndexed { index, entry ->
+                if (index > 0) append('\n')
+                append(entry.formatLine())
+            }
+            if (snapshot.droppedCount > 0) {
+                append("\n…（日志超过上限，已省略最旧 ${snapshot.droppedCount} 条）")
+            }
+            if (snapshot.truncatedEntries > 0) {
+                append("\n…（${snapshot.truncatedEntries} 条超长日志已截断）")
+            }
+        }
+        logText.text = text
+    }
+
+    /** T55：清空当前日志缓冲与展示；不影响正在执行的脚本，后续日志继续实时追加。 */
+    private fun clearLogs() {
+        activeLogBuffer.clear()
+        logCleared = true
+        renderLogs()
+    }
+
+    private fun formatExceptionStatus(e: ScriptException): String {
+        if (e is ScriptEvaluationException) {
+            val file = e.fileName ?: "未知"
+            val line = e.lineNumber?.toString() ?: "未知"
+            val column = e.columnNumber?.toString() ?: "未知"
+            val stack = e.stack?.trim()?.takeIf { it.isNotEmpty() } ?: "（无堆栈）"
+            return "状态：执行失败（ScriptEvaluationException）：${e.message}\n" +
+                "文件：$file  行：$line  列：$column\n" +
+                "堆栈：\n$stack"
+        }
+        return "状态：执行失败（${e::class.simpleName}）：${e.message}"
+    }
+
+    private fun exceptionLogSummary(t: Throwable): String {
+        val eval = t as? ScriptEvaluationException
+        val loc = if (eval != null) {
+            " file=${eval.fileName ?: "unknown"} line=${eval.lineNumber ?: -1} column=${eval.columnNumber ?: -1}"
+        } else {
+            ""
+        }
+        val stackSummary = (eval?.stack ?: t.stackTraceToString())
+            .lineSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .take(6)
+            .joinToString(" | ")
+        return "脚本异常 ${t::class.simpleName}: ${t.message}$loc stack=$stackSummary"
+    }
+
+    /**
+     * T26/T42/T54：用户点击“停止脚本”，向当前引擎发出 stop 信号（等待/延时类 API 在 50ms 分片内快速退出）。
+     * 重复点击会再次调用幂等的 `engine.stop()` 并在状态中显示累计请求次数；脚本结束后点击只提示忽略，不崩溃。
+     */
     private fun requestStop() {
-        if (!running) return
-        statusText.text = "状态：正在停止…"
-        stopButton.isEnabled = false
-        stopButton.alpha = 0.5f
+        if (!running) {
+            statusText.text = "状态：未在执行（忽略停止请求）"
+            return
+        }
+        if (stopRequestCount == 0) {
+            firstStopRequestedAtMs = System.currentTimeMillis()
+        }
+        stopRequestCount++
+        statusText.text = "状态：正在停止…（stop 请求 $stopRequestCount 次）"
         engineRef?.stop()
     }
 }

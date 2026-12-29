@@ -70,7 +70,8 @@ object TemplateMatcher {
         region: Rect,
         config: TemplateMatchConfig = TemplateMatchConfig(),
         stats: SearchStats? = null,
-    ): ImageMatch? = findImage(prepare(template), source, region, config, stats)
+        stopRequested: () -> Boolean = { false },
+    ): ImageMatch? = findImage(prepare(template), source, region, config, stats, stopRequested)
 
     /** PixelBuffer 源图 + Bitmap 模板的便捷重载（每次重新预处理模板）。 */
     fun findImage(
@@ -79,7 +80,8 @@ object TemplateMatcher {
         region: Rect,
         config: TemplateMatchConfig = TemplateMatchConfig(),
         stats: SearchStats? = null,
-    ): ImageMatch? = findImage(prepare(template), source, region, config, stats)
+        stopRequested: () -> Boolean = { false },
+    ): ImageMatch? = findImage(prepare(template), source, region, config, stats, stopRequested)
 
     /**
      * 在 [PixelBuffer] 源图的 [region] 内查找 [prepared] 模板（T22 像素层接口，供 T25 接入）。
@@ -93,20 +95,24 @@ object TemplateMatcher {
         region: Rect,
         config: TemplateMatchConfig = TemplateMatchConfig(),
         stats: SearchStats? = null,
+        stopRequested: () -> Boolean = { false },
     ): ImageMatch? {
         require(config.threshold in 0f..1f) { "threshold 必须在 [0,1] 内: ${config.threshold}" }
+        if (stopRequested()) return null
         val clipped = source.clipRegion(region)
         val left = clipped.left
         val top = clipped.top
         val right = clipped.right
         val bottom = clipped.bottom
         if (prepared.width > right - left || prepared.height > bottom - top) return null
+        if (stopRequested()) return null
 
         val gray = source.toGrayImage(clipped)
         val result = when (config.algorithm) {
-            TemplateAlgorithm.NCC -> NccMatcher().find(gray, prepared, config.threshold.toDouble(), stats)
-            TemplateAlgorithm.SAD -> SadMatcher().find(gray, prepared, config.threshold.toDouble(), stats)
+            TemplateAlgorithm.NCC -> NccMatcher().find(gray, prepared, config.threshold.toDouble(), stats, stopRequested)
+            TemplateAlgorithm.SAD -> SadMatcher().find(gray, prepared, config.threshold.toDouble(), stats, stopRequested)
         } ?: return null
+        if (stopRequested()) return null
         return ImageMatch(
             x = left + result.x,
             y = top + result.y,
@@ -123,6 +129,7 @@ object TemplateMatcher {
      *   region 为空抛 [IllegalArgumentException]，模板大于区域返回 `null`（与 Spike 基准一致）。
      * - 命中条件：`score >= config.threshold`；返回满足条件的最佳匹配。
      * - 模板为纯色/平坦图（NCC 方差为 0）时返回 `null`。
+     * - T54：行/列匹配循环检查 [stopRequested]，收到停止立即返回 `null`（不抛宿主错误）。
      */
     fun findImage(
         prepared: PreparedTemplate,
@@ -130,9 +137,11 @@ object TemplateMatcher {
         region: Rect,
         config: TemplateMatchConfig = TemplateMatchConfig(),
         stats: SearchStats? = null,
+        stopRequested: () -> Boolean = { false },
     ): ImageMatch? {
         require(config.threshold in 0f..1f) { "threshold 必须在 [0,1] 内: ${config.threshold}" }
         require(source.width > 0 && source.height > 0) { "源图尺寸非法: ${source.width}x${source.height}" }
+        if (stopRequested()) return null
 
         val left = max(0, region.left)
         val top = max(0, region.top)
@@ -142,12 +151,14 @@ object TemplateMatcher {
             "region 为空或完全超出截图范围: $region (source ${source.width}x${source.height})"
         }
         if (prepared.width > right - left || prepared.height > bottom - top) return null
+        if (stopRequested()) return null
 
         val gray = GrayImages.fromBitmap(source, intArrayOf(left, top, right, bottom))
         val result = when (config.algorithm) {
-            TemplateAlgorithm.NCC -> NccMatcher().find(gray, prepared, config.threshold.toDouble(), stats)
-            TemplateAlgorithm.SAD -> SadMatcher().find(gray, prepared, config.threshold.toDouble(), stats)
+            TemplateAlgorithm.NCC -> NccMatcher().find(gray, prepared, config.threshold.toDouble(), stats, stopRequested)
+            TemplateAlgorithm.SAD -> SadMatcher().find(gray, prepared, config.threshold.toDouble(), stats, stopRequested)
         } ?: return null
+        if (stopRequested()) return null
         return ImageMatch(
             x = left + result.x,
             y = top + result.y,

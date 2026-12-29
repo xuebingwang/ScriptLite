@@ -108,6 +108,31 @@ object WaitEngine {
     }
 
     /**
+     * T54 统一阻塞等待机制：把任意可阻塞调用（CountDownLatch、sleep、轮询间隙）按
+     * [STOP_CHECK_SLICE_MS] 分片执行，每片前后检查 [stopRequested]。stop 或线程中断时调用
+     * [onCancelled]（用于取消截图/手势请求）并返回 `false`；[awaitSlice] 返回 `true` 表示等待完成
+     * （也在完成时检查一次 stop，stop 优先）；超时返回 `false`。
+     *
+     * 各阻塞 API 的脚本侧语义由 `ScriptHost` 统一保证：stop 时返回 `null`（`sleep` 为
+     * `undefined`）且不抛宿主错误，随后由 `QuickJsScriptEngine.stop()` 以 `ScriptStoppedException`
+     * 收尾；本方法不另起错误码体系。
+     */
+    fun awaitInterruptible(
+        timeoutMs: Long,
+        stopRequested: () -> Boolean = { false },
+        onCancelled: (() -> Unit)? = null,
+        awaitSlice: (Long) -> Boolean,
+    ): Boolean {
+        require(timeoutMs >= 0L) { "timeoutMs 不能为负数: $timeoutMs" }
+        return awaitInterruptibly(
+            durationNanos = millisToNanos(timeoutMs),
+            stopRequested = stopRequested,
+            onCancelled = onCancelled,
+            awaitSlice = awaitSlice,
+        ) == AwaitStatus.COMPLETED
+    }
+
+    /**
      * 轮询执行 [poll] 直到命中、超时或被 [stopRequested] 打断。
      *
      * @param timeoutMs 总等待时长（毫秒，`0` 表示只探测一次）；非法抛 [IllegalArgumentException]
@@ -173,23 +198,68 @@ object WaitEngine {
         }
     }
 
-    /** 分段等待，每段最多 [STOP_CHECK_SLICE_MS]；stop 或线程中断时返回 false。 */
+    /** 分段等待，每段最多 [STOP_CHECK_SLICE_MS]；stop 或线程中断时返回 false，到点返回 true。 */
     private fun sleepInterruptibly(durationNanos: Long, stopRequested: () -> Boolean): Boolean {
-        var remaining = durationNanos
-        while (remaining > 0L) {
-            if (stopRequested()) return false
-            val sliceNanos = min(remaining, STOP_CHECK_SLICE_MS * 1_000_000L)
-            val sliceMs = (sliceNanos / 1_000_000L).coerceAtLeast(1L)
-            try {
+        return awaitInterruptibly(
+            durationNanos = durationNanos,
+            stopRequested = stopRequested,
+            onCancelled = null,
+            awaitSlice = { sliceMs ->
                 Thread.sleep(sliceMs)
+                false
+            },
+        ) == AwaitStatus.TIMED_OUT
+    }
+
+    /**
+     * T54 共享阻塞分片实现（不依赖具体阻塞原语）：
+     * - [awaitSlice] 收到本片最多等待毫秒数，返回 true 表示完成；
+     * - 每片前、片后检查 [stopRequested]，stop/线程中断时触发 [onCancelled] 并返回 [AwaitStatus.STOPPED]；
+     * - 到达总时长返回 [AwaitStatus.TIMED_OUT]（sleep 视为正常到点）。
+     */
+    private fun awaitInterruptibly(
+        durationNanos: Long,
+        stopRequested: () -> Boolean,
+        onCancelled: (() -> Unit)?,
+        awaitSlice: (Long) -> Boolean,
+    ): AwaitStatus {
+        if (stopRequested()) {
+            onCancelled?.invoke()
+            return AwaitStatus.STOPPED
+        }
+        if (durationNanos <= 0L) return AwaitStatus.TIMED_OUT
+        val startNanos = System.nanoTime()
+        while (true) {
+            if (stopRequested()) {
+                onCancelled?.invoke()
+                return AwaitStatus.STOPPED
+            }
+            val remainingNanos = durationNanos - (System.nanoTime() - startNanos)
+            if (remainingNanos <= 0L) return AwaitStatus.TIMED_OUT
+            val sliceNanos = min(remainingNanos, STOP_CHECK_SLICE_MS * 1_000_000L)
+            val sliceMs = ((sliceNanos + 999_999L) / 1_000_000L).coerceAtLeast(1L)
+            val completed = try {
+                awaitSlice(sliceMs)
             } catch (e: InterruptedException) {
                 Thread.currentThread().interrupt()
-                return false
+                onCancelled?.invoke()
+                return AwaitStatus.STOPPED
             }
-            remaining -= sliceMs * 1_000_000L
+            if (completed) {
+                if (stopRequested()) {
+                    onCancelled?.invoke()
+                    return AwaitStatus.STOPPED
+                }
+                return AwaitStatus.COMPLETED
+            }
+            if (stopRequested()) {
+                onCancelled?.invoke()
+                return AwaitStatus.STOPPED
+            }
         }
-        return !stopRequested()
     }
+
+    private enum class AwaitStatus { COMPLETED, TIMED_OUT, STOPPED }
 
     private fun millisToNanos(millis: Long): Long =
         if (millis <= 0L) 0L

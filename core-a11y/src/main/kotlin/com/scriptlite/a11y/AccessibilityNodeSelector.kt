@@ -298,7 +298,10 @@ internal object NodeHandleStore {
  * - 选择器为空 -> `EMPTY_SELECTOR`；
  * - 字段非法 -> `INVALID_SELECTOR`；
  * - 未匹配 -> `NODE_NOT_FOUND`；
- * - 句柄失效 -> `NODE_STALE`。
+ * - 句柄失效 -> `NODE_STALE`；
+ * - T54 停止信号（`stopRequested()`）在节点读取/匹配/手势等待分片中检查到 true 时，
+ *   返回 `INTERRUPTED` 失败结果（不抛宿主错误，`ScriptHost` 将其映射为脚本侧 `null` 并由
+ *   `QuickJsScriptEngine.stop()` 以 `ScriptStoppedException` 收尾）。
  */
 object AccessibilityNodeSelector {
     const val DEFAULT_MAX_RESULTS = 50
@@ -308,12 +311,13 @@ object AccessibilityNodeSelector {
         raw: Map<*, *>?,
         limits: NodeReadLimits = NodeReadLimits(),
         maxResults: Int = DEFAULT_MAX_RESULTS,
+        stopRequested: () -> Boolean = { false },
     ): NodeFindResult {
         return when (val parsed = NodeSelectorParser.parse(raw)) {
             is NodeSelectorParseResult.Error ->
                 failure(null, parsed.errorCode, parsed.message)
             is NodeSelectorParseResult.Ok ->
-                find(parsed.selector, limits, maxResults)
+                find(parsed.selector, limits, maxResults, stopRequested)
         }
     }
 
@@ -321,23 +325,43 @@ object AccessibilityNodeSelector {
         selector: NodeSelector,
         limits: NodeReadLimits = NodeReadLimits(),
         maxResults: Int = DEFAULT_MAX_RESULTS,
+        stopRequested: () -> Boolean = { false },
     ): NodeFindResult {
         require(maxResults >= 1) { "maxResults 必须大于 0: $maxResults" }
         if (selector.isEmpty) {
             return failure(null, AccessibilityErrorCode.EMPTY_SELECTOR, NodeSelectorParser.EMPTY_MESSAGE)
         }
-        val read = AccessibilityNodeReader.readActiveWindow(limits)
+        if (stopRequested()) {
+            return NodeFindResult.Failure(AccessibilityErrorCode.INTERRUPTED, "节点查找被停止信号中断")
+        }
+        val read = AccessibilityNodeReader.readActiveWindow(limits, stopRequested)
         val success = when (read) {
             is NodeReadResult.Failure -> return NodeFindResult.Failure(read.errorCode, read.message, read.stats)
             is NodeReadResult.Success -> read
         }
 
         val matched = ArrayList<Pair<List<Int>, AccessibilityNodeSnapshot>>()
+        var stopped = false
         fun visit(node: AccessibilityNodeSnapshot, path: List<Int>) {
+            if (stopped) return
+            if (stopRequested()) {
+                stopped = true
+                return
+            }
             if (selector.matches(node)) matched += path to node
-            node.children.forEachIndexed { index, child -> visit(child, path + index) }
+            node.children.forEachIndexed { index, child ->
+                if (stopped) return
+                visit(child, path + index)
+            }
         }
         visit(success.root, emptyList())
+        if (stopped || stopRequested()) {
+            return NodeFindResult.Failure(
+                AccessibilityErrorCode.INTERRUPTED,
+                "节点查找被停止信号中断",
+                success.stats,
+            )
+        }
 
         if (matched.isEmpty()) {
             return failure(
@@ -366,27 +390,39 @@ object AccessibilityNodeSelector {
     fun exists(
         raw: Map<*, *>?,
         limits: NodeReadLimits = NodeReadLimits(),
+        stopRequested: () -> Boolean = { false },
     ): NodeExistsResult {
         return when (val parsed = NodeSelectorParser.parse(raw)) {
             is NodeSelectorParseResult.Error ->
                 existsFailure(null, parsed.errorCode, parsed.message)
-            is NodeSelectorParseResult.Ok -> exists(parsed.selector, limits)
+            is NodeSelectorParseResult.Ok -> exists(parsed.selector, limits, stopRequested)
         }
     }
 
     fun exists(
         selector: NodeSelector,
         limits: NodeReadLimits = NodeReadLimits(),
+        stopRequested: () -> Boolean = { false },
     ): NodeExistsResult {
         if (selector.isEmpty) {
             return existsFailure(null, AccessibilityErrorCode.EMPTY_SELECTOR, NodeSelectorParser.EMPTY_MESSAGE)
         }
-        val read = AccessibilityNodeReader.readActiveWindow(limits)
+        if (stopRequested()) {
+            return NodeExistsResult.Failure(AccessibilityErrorCode.INTERRUPTED, "节点存在查询被停止信号中断")
+        }
+        val read = AccessibilityNodeReader.readActiveWindow(limits, stopRequested)
         val success = when (read) {
             is NodeReadResult.Failure -> return NodeExistsResult.Failure(read.errorCode, read.message, read.stats)
             is NodeReadResult.Success -> read
         }
-        val found = containsSelectorMatch(success.root, selector)
+        val found = containsSelectorMatch(success.root, selector, stopRequested)
+        if (stopRequested()) {
+            return NodeExistsResult.Failure(
+                AccessibilityErrorCode.INTERRUPTED,
+                "节点存在查询被停止信号中断",
+                success.stats,
+            )
+        }
         return NodeExistsResult.Success(exists = found, stats = success.stats)
     }
 
@@ -400,14 +436,20 @@ object AccessibilityNodeSelector {
         handleId: Long,
         limits: NodeReadLimits = NodeReadLimits(),
         gestureTimeoutMs: Long = AccessibilityGestureExecutor.DEFAULT_TIMEOUT_MS,
+        stopRequested: () -> Boolean = { false },
     ): NodeActionResult {
         val startNanos = System.nanoTime()
+        if (stopRequested()) {
+            return NodeActionResult.Failure(
+                handleId, AccessibilityErrorCode.INTERRUPTED, "节点点击被停止信号中断", elapsedMs = elapsedMs(startNanos),
+            )
+        }
         if (!ScriptAccessibilityService.isConnected) {
             return actionFailure(
                 handleId, AccessibilityErrorCode.NOT_CONNECTED, "无障碍服务未连接，无法点击节点", startNanos = startNanos,
             )
         }
-        return when (val lookup = lookupRawNode(handleId, limits)) {
+        return when (val lookup = lookupRawNode(handleId, limits, stopRequested)) {
             is RawLookup.Stale -> actionFailure(
                 handleId, AccessibilityErrorCode.NODE_STALE, lookup.message, startNanos = startNanos, alreadyLogged = true,
             )
@@ -417,6 +459,12 @@ object AccessibilityNodeSelector {
             is RawLookup.Ok -> {
                 try {
                     val node = lookup.node
+                    if (stopRequested()) {
+                        return NodeActionResult.Failure(
+                            handleId, AccessibilityErrorCode.INTERRUPTED, "节点点击被停止信号中断",
+                            elapsedMs = elapsedMs(startNanos),
+                        )
+                    }
                     var performFailure: String? = null
                     val performed = try {
                         node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
@@ -425,6 +473,12 @@ object AccessibilityNodeSelector {
                         false
                     }
                     if (performed) {
+                        if (stopRequested()) {
+                            return NodeActionResult.Failure(
+                                handleId, AccessibilityErrorCode.INTERRUPTED, "节点点击被停止信号中断",
+                                elapsedMs = elapsedMs(startNanos),
+                            )
+                        }
                         val elapsed = elapsedMs(startNanos)
                         AccessibilityLog.i(
                             "node click success: handleId=$handleId method=performAction fallback=false elapsedMs=$elapsed",
@@ -453,7 +507,7 @@ object AccessibilityNodeSelector {
                     }
                     val centerX = bounds.centerX()
                     val centerY = bounds.centerY()
-                    gestureClick(handleId, centerX, centerY, reason, gestureTimeoutMs, startNanos)
+                    gestureClick(handleId, centerX, centerY, reason, gestureTimeoutMs, startNanos, stopRequested)
                 } finally {
                     lookup.recycle()
                 }
@@ -470,15 +524,22 @@ object AccessibilityNodeSelector {
         handleId: Long,
         text: String,
         limits: NodeReadLimits = NodeReadLimits(),
+        stopRequested: () -> Boolean = { false },
     ): NodeActionResult {
         val startNanos = System.nanoTime()
+        if (stopRequested()) {
+            return NodeActionResult.Failure(
+                handleId, AccessibilityErrorCode.INTERRUPTED, "节点 setText 被停止信号中断",
+                elapsedMs = elapsedMs(startNanos),
+            )
+        }
         if (!ScriptAccessibilityService.isConnected) {
             return actionFailure(
                 handleId, AccessibilityErrorCode.NOT_CONNECTED, "无障碍服务未连接，无法设置节点文本",
                 startNanos = startNanos,
             )
         }
-        return when (val lookup = lookupRawNode(handleId, limits)) {
+        return when (val lookup = lookupRawNode(handleId, limits, stopRequested)) {
             is RawLookup.Stale -> actionFailure(
                 handleId, AccessibilityErrorCode.NODE_STALE, lookup.message, startNanos = startNanos, alreadyLogged = true,
             )
@@ -501,6 +562,12 @@ object AccessibilityNodeSelector {
                     }
                     val arguments = Bundle().apply {
                         putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+                    }
+                    if (stopRequested()) {
+                        return NodeActionResult.Failure(
+                            handleId, AccessibilityErrorCode.INTERRUPTED, "节点 setText 被停止信号中断",
+                            elapsedMs = elapsedMs(startNanos),
+                        )
                     }
                     val performed = try {
                         node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, arguments)
@@ -544,10 +611,17 @@ object AccessibilityNodeSelector {
     fun resolveHandle(
         handleId: Long,
         limits: NodeReadLimits = NodeReadLimits(),
+        stopRequested: () -> Boolean = { false },
     ): NodeHandleResolution {
         val handle = NodeHandleStore.get(handleId)
             ?: return stale(handleId, "节点句柄已失效（不存在或已随脚本清理）: handleId=$handleId")
-        val read = AccessibilityNodeReader.readActiveWindow(limits)
+        if (stopRequested()) {
+            return NodeHandleResolution.Failure(
+                AccessibilityErrorCode.INTERRUPTED,
+                "节点句柄解析被停止信号中断",
+            )
+        }
+        val read = AccessibilityNodeReader.readActiveWindow(limits, stopRequested)
         if (read is NodeReadResult.Failure) {
             return NodeHandleResolution.Failure(read.errorCode, read.message)
         }
@@ -561,6 +635,12 @@ object AccessibilityNodeSelector {
         }
         var current = root
         for ((depth, index) in locator.path.withIndex()) {
+            if (stopRequested()) {
+                return NodeHandleResolution.Failure(
+                    AccessibilityErrorCode.INTERRUPTED,
+                    "节点句柄解析被停止信号中断",
+                )
+            }
             if (index !in current.children.indices) {
                 return stale(
                     handleId,
@@ -591,10 +671,15 @@ object AccessibilityNodeSelector {
 
     fun handleCount(): Int = NodeHandleStore.size()
 
-    private fun containsSelectorMatch(root: AccessibilityNodeSnapshot, selector: NodeSelector): Boolean {
+    private fun containsSelectorMatch(
+        root: AccessibilityNodeSnapshot,
+        selector: NodeSelector,
+        stopRequested: () -> Boolean = { false },
+    ): Boolean {
         val stack = ArrayDeque<AccessibilityNodeSnapshot>()
         stack.addLast(root)
         while (stack.isNotEmpty()) {
+            if (stopRequested()) return false
             val node = stack.removeLast()
             if (selector.matches(node)) return true
             node.children.forEach { stack.addLast(it) }
@@ -619,6 +704,7 @@ object AccessibilityNodeSelector {
         fallbackReason: String,
         timeoutMs: Long,
         startNanos: Long,
+        stopRequested: () -> Boolean = { false },
     ): NodeActionResult {
         if (Looper.myLooper() == Looper.getMainLooper()) {
             return actionFailure(
@@ -652,9 +738,48 @@ object AccessibilityNodeSelector {
                 startNanos = startNanos,
             )
         }
-        val delivered = latch.await(timeoutMs + 800L, TimeUnit.MILLISECONDS)
+        // T54：与 WaitEngine 一致的 50ms 分片 stop 检查（core-a11y 不依赖 core-image，故在本模块实现同一契约）。
+        val waitStartNanos = System.nanoTime()
+        val totalWaitNanos = (timeoutMs + 800L) * 1_000_000L
+        var delivered = false
+        var stopped = false
+        while (true) {
+            if (stopRequested()) {
+                stopped = true
+                break
+            }
+            val remainingMs = ((totalWaitNanos - (System.nanoTime() - waitStartNanos)) + 999_999L) / 1_000_000L
+            if (remainingMs <= 0L) break
+            val sliceMs = minOf(remainingMs, 50L)
+            val sliceDone = try {
+                latch.await(sliceMs, TimeUnit.MILLISECONDS)
+            } catch (e: InterruptedException) {
+                Thread.currentThread().interrupt()
+                stopped = true
+                true
+            }
+            if (stopped) break
+            if (sliceDone) {
+                if (stopRequested()) {
+                    stopped = true
+                    break
+                }
+                delivered = true
+                break
+            }
+        }
         if (!delivered) {
             runCatching { request.cancel() }
+            if (stopped) {
+                return NodeActionResult.Failure(
+                    handleId,
+                    AccessibilityErrorCode.INTERRUPTED,
+                    "节点点击失败：$fallbackReason；坐标回退点击被停止信号中断",
+                    fallback = true,
+                    fallbackReason = fallbackReason,
+                    elapsedMs = elapsedMs(startNanos),
+                )
+            }
             return actionFailure(
                 handleId,
                 AccessibilityErrorCode.GESTURE_TIMEOUT,
@@ -747,7 +872,14 @@ object AccessibilityNodeSelector {
         class Failure(val errorCode: AccessibilityErrorCode, val message: String) : RawLookup()
     }
 
-    private fun lookupRawNode(handleId: Long, limits: NodeReadLimits): RawLookup {
+    private fun lookupRawNode(
+        handleId: Long,
+        limits: NodeReadLimits,
+        stopRequested: () -> Boolean = { false },
+    ): RawLookup {
+        if (stopRequested()) {
+            return RawLookup.Failure(AccessibilityErrorCode.INTERRUPTED, "节点定位被停止信号中断")
+        }
         val handle = NodeHandleStore.get(handleId)
             ?: return RawLookup.Stale(handleId, "节点句柄已失效（不存在或已随脚本清理）: handleId=$handleId")
         val service = ScriptAccessibilityService.instance
@@ -805,6 +937,10 @@ object AccessibilityNodeSelector {
         }
         var current = root
         for ((depth, index) in locator.path.withIndex()) {
+            if (stopRequested()) {
+                recycleChain()
+                return RawLookup.Failure(AccessibilityErrorCode.INTERRUPTED, "节点定位被停止信号中断")
+            }
             val childCount = runCatching { current.childCount }.getOrDefault(0)
             if (index !in 0 until childCount) {
                 recycleChain()
@@ -823,6 +959,10 @@ object AccessibilityNodeSelector {
             }
             chain += child
             current = child
+        }
+        if (stopRequested()) {
+            recycleChain()
+            return RawLookup.Failure(AccessibilityErrorCode.INTERRUPTED, "节点定位被停止信号中断")
         }
         if (!sameRawIdentity(locator, current)) {
             val bounds = Rect()

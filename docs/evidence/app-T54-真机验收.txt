@@ -1,0 +1,56 @@
+== :app T54 真机验收（统一阻塞 API 中断）==
+device: PPG-AN00 API 37
+wm size: Physical size: 1264x2800
+apk: app/build/outputs/apk/debug/app-debug.apk bytes=9568199 sha256=4626dfdad06992769807eddb47b63a4f87d5fb451c5f71d9865e269e3cfc4ac9
+[PASS] Manifest/源码核对通过：versionName=0.2.0-alpha、仅 SYSTEM_ALERT_WINDOW、无 INTERNET；WaitEngine.awaitInterruptible 统一 50ms 分片并接入 capture/手势/图色/节点/等待/延时；core-a11y/core-image 无跨模块依赖变化；20 项公开 API 不变；无自检页/新依赖
+[settings] 检测到服务已开启，先关闭以保持初始状态
+[settings] list item ScriptLite: (252, 1251, 805, 1327)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=true
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[settings] bound: }
+[install] adb install -r app/build/outputs/apk/debug/app-debug.apk
+Performing Streamed Install
+Success
+[PASS] 安装并进入主界面：隐私门禁通过，底部四页导航保留
+[settings] list item ScriptLite: (252, 1223, 805, 1299)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=false
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='com.scriptlite.app/com.scriptlite.a11y.ScriptAccessibilityService' accessibility_enabled='1'
+[settings] bound: Service[label=ScriptLite, feedbackType[FEEDBACK_GENERIC], capabilities=161, eventTypes=[TYPE_WINDOW_STATE_CHANGED, TYPE_WINDOW_CONTENT_CHANGED], notificationTimeout=100, requestA11yBtn=false]}
+[PASS] 经系统无障碍设置页开启 ScriptLite
+[stop] api=sleep responseMs=27 status=状态：执行失败（ScriptStoppedException）：脚本已停止（stop 请求 1 次，响应耗时 27ms）
+[screenshot] docs/evidence/app-T54-stop-sleep.png (308987 bytes)
+[stop] api=waitColor responseMs=2 status=状态：执行失败（ScriptStoppedException）：脚本已停止（stop 请求 1 次，响应耗时 2ms）
+[stop] api=waitMultiColor responseMs=2 status=状态：执行失败（ScriptStoppedException）：脚本已停止（stop 请求 1 次，响应耗时 2ms）
+[stop] api=waitImage responseMs=14 status=状态：执行失败（ScriptStoppedException）：脚本已停止（stop 请求 1 次，响应耗时 14ms）
+[stop] api=waitExist responseMs=38 status=状态：执行失败（ScriptStoppedException）：脚本已停止（stop 请求 1 次，响应耗时 38ms）
+[stop] api=capture responseMs=58 status=状态：执行失败（ScriptStoppedException）：脚本已停止（stop 请求 1 次，响应耗时 58ms）
+[stop] api=findImage responseMs=8 status=状态：执行失败（ScriptStoppedException）：脚本已停止（stop 请求 1 次，响应耗时 8ms）
+[stop] api=findColor responseMs=4 status=状态：执行失败（ScriptStoppedException）：脚本已停止（stop 请求 1 次，响应耗时 4ms）
+[stop] api=findMultiColor responseMs=3 status=状态：执行失败（ScriptStoppedException）：脚本已停止（stop 请求 1 次，响应耗时 3ms）
+[stop] api=findNodes responseMs=4 status=状态：执行失败（ScriptStoppedException）：脚本已停止（stop 请求 1 次，响应耗时 4ms）
+[stop] api=exists responseMs=7 status=状态：执行失败（ScriptStoppedException）：脚本已停止（stop 请求 1 次，响应耗时 7ms）
+[stop] api=refreshNode responseMs=3 status=状态：执行失败（ScriptStoppedException）：脚本已停止（stop 请求 1 次，响应耗时 3ms）
+[stop] api=isNodeStale responseMs=6 status=状态：执行失败（ScriptStoppedException）：脚本已停止（stop 请求 1 次，响应耗时 6ms）
+[stop] api=node.click responseMs=26 status=状态：执行失败（ScriptStoppedException）：脚本已停止（stop 请求 1 次，响应耗时 26ms）
+[stop] api=node.setText responseMs=2 status=状态：执行失败（ScriptStoppedException）：脚本已停止（stop 请求 1 次，响应耗时 2ms）
+[stop] api=click responseMs=7 status=状态：执行失败（ScriptStoppedException）：脚本已停止（stop 请求 1 次，响应耗时 7ms）
+[stop] api=swipe responseMs=46 status=状态：执行失败（ScriptStoppedException）：脚本已停止（stop 请求 1 次，响应耗时 46ms）
+[stop] api=longPress responseMs=52 status=状态：执行失败（ScriptStoppedException）：脚本已停止（stop 请求 1 次，响应耗时 52ms）
+[PASS] 逐项真机测量阻塞 API 停止响应（status 记录 stop 请求 1 次、响应耗时均 < 2000ms）：sleep=27ms, waitColor=2ms, waitMultiColor=2ms, waitImage=14ms, waitExist=38ms, capture=58ms, findImage=8ms, findColor=4ms, findMultiColor=3ms, findNodes=4ms, exists=7ms, refreshNode=3ms, isNodeStale=6ms, node.click=26ms, node.setText=2ms, click=7ms, swipe=46ms, longPress=52ms
+[screenshot] docs/evidence/app-T54-repeat-stop.png (335016 bytes)
+[PASS] 重复 stop：并发点击停止按钮 2 次，状态显示 stop 请求 2 次、响应耗时 21ms（首次计时不被重置），sleep outcome=stopped 仅 1 条，无重复收尾/崩溃
+[screenshot] docs/evidence/app-T54-stop-after-end.png (213035 bytes)
+[PASS] 脚本结束后的 stop：点击停止被忽略并提示“未在执行（忽略停止请求）”，既有日志保留、无崩溃
+[screenshot] docs/evidence/app-T54-rerun.png (280027 bytes)
+[PASS] stop 后重跑：stop 状态已重置，sleep(250) 正常到点返回 outcome=done（rerunDone=251 ret=undefined），无残留 stopped
+[settings] list item ScriptLite: (252, 1240, 805, 1316)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=true
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='' accessibility_enabled='0'
+[settings] bound: }
+[PASS] 关闭服务并清理注入文件后恢复空态
+[PASS] 已安装 APK 版本号为 0.2.0-alpha
+[crash] logcat -b crash 无本应用 FATAL 记录
+RESULT: ALL PASS
