@@ -133,7 +133,10 @@ class PixelBuffer private constructor(
      * 将 [region] 裁剪到图像边界并返回裁剪后的矩形（不修改入参）。
      * @throws IllegalArgumentException region 为空（left>=right 或 top>=bottom）或裁剪后为空
      */
-    fun clipRegion(region: Rect): Rect {
+    fun clipRegion(region: Rect): Rect =
+        clipRegion(PixelRegion.fromRect(region)).toRect()
+
+    internal fun clipRegion(region: PixelRegion): PixelRegion {
         requireUsable()
         return clipRect(region, width, height)
     }
@@ -175,11 +178,13 @@ class PixelBuffer private constructor(
      * 拷贝 [region]（自动裁剪到图像边界）为新的自有 PixelBuffer，紧凑行布局（stride = 裁剪后宽度）。
      * @throws IllegalArgumentException region 为空或裁剪后为空
      */
-    fun crop(region: Rect): PixelBuffer {
+    fun crop(region: Rect): PixelBuffer = crop(PixelRegion.fromRect(region))
+
+    internal fun crop(region: PixelRegion): PixelBuffer {
         val p = requireUsable()
         val r = clipRect(region, width, height)
-        val w = r.width()
-        val h = r.height()
+        val w = r.width
+        val h = r.height
         val out = IntArray(w * h)
         for (row in 0 until h) {
             System.arraycopy(p, (r.top + row) * stride + r.left, out, row * w, w)
@@ -193,11 +198,14 @@ class PixelBuffer private constructor(
      * @param region null 转换整图；非 null 时自动裁剪到图像边界，仅转换该区域（不拷贝整图 RGB）。
      * @throws IllegalArgumentException region 为空或裁剪后为空
      */
-    fun toGrayImage(region: Rect? = null): GrayImage {
+    fun toGrayImage(region: Rect? = null): GrayImage =
+        toGrayImage(region?.let(PixelRegion::fromRect))
+
+    internal fun toGrayImage(region: PixelRegion?): GrayImage {
         val p = requireUsable()
-        val r = if (region == null) Rect(0, 0, width, height) else clipRect(region, width, height)
-        val w = r.width()
-        val h = r.height()
+        val r = if (region == null) PixelRegion(0, 0, width, height) else clipRect(region, width, height)
+        val w = r.width
+        val h = r.height
         val out = IntArray(w * h)
         for (row in 0 until h) {
             val srcBase = (r.top + row) * stride + r.left
@@ -218,9 +226,13 @@ class PixelBuffer private constructor(
      */
     fun toBitmap(region: Rect? = null): Bitmap {
         val p = requireUsable()
-        val r = if (region == null) Rect(0, 0, width, height) else clipRect(region, width, height)
-        val w = r.width()
-        val h = r.height()
+        val r = if (region == null) {
+            PixelRegion(0, 0, width, height)
+        } else {
+            clipRect(PixelRegion.fromRect(region), width, height)
+        }
+        val w = r.width
+        val h = r.height
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         bitmap.setHasAlpha(true)
         if (r.left == 0 && r.top == 0 && w == width && h == height) {
@@ -278,7 +290,7 @@ class PixelBuffer private constructor(
 
         private val EMPTY = IntArray(0)
 
-        private fun clipRect(region: Rect, width: Int, height: Int): Rect {
+        private fun clipRect(region: PixelRegion, width: Int, height: Int): PixelRegion {
             require(region.left < region.right && region.top < region.bottom) {
                 "region 为空: $region"
             }
@@ -289,7 +301,7 @@ class PixelBuffer private constructor(
             require(left < right && top < bottom) {
                 "region 完全超出图像范围: $region (${width}x${height})"
             }
-            return Rect(left, top, right, bottom)
+            return PixelRegion(left, top, right, bottom)
         }
 
         internal fun checkBitmapReadable(bitmap: Bitmap) {
@@ -315,12 +327,12 @@ class PixelBuffer private constructor(
         fun fromBitmap(bitmap: Bitmap, region: Rect?): PixelBuffer {
             checkBitmapReadable(bitmap)
             val r = if (region == null) {
-                Rect(0, 0, bitmap.width, bitmap.height)
+                PixelRegion(0, 0, bitmap.width, bitmap.height)
             } else {
-                clipRect(region, bitmap.width, bitmap.height)
+                clipRect(PixelRegion.fromRect(region), bitmap.width, bitmap.height)
             }
-            val w = r.width()
-            val h = r.height()
+            val w = r.width
+            val h = r.height
             val out = IntArray(w * h)
             bitmap.getPixels(out, 0, w, r.left, r.top, w, h)
             return PixelBuffer(w, h, w, out, isOwned = true)

@@ -58,6 +58,56 @@ sealed class NodeReadResult {
 }
 
 /**
+ * 节点树遍历预算（与 [AccessibilityNodeReader] 的 Traversal 共用）：统一执行最大节点数、
+ * 最大深度、截断标记与停止信号检查，便于 JVM 单测直接覆盖边界而不依赖 Android 节点对象。
+ */
+internal class NodeTraversalBudget(private val limits: NodeReadLimits) {
+    var visited: Int = 0
+        private set
+    var maxDepthReached: Int = 0
+        private set
+    var truncated: Boolean = false
+        private set
+    var stopped: Boolean = false
+        private set
+
+    /** 返回 true 表示可继续；收到停止信号时置 [stopped] 并返回 false。 */
+    fun checkStop(stopRequested: () -> Boolean): Boolean {
+        if (stopped) return false
+        if (stopRequested()) {
+            stopped = true
+            return false
+        }
+        return true
+    }
+
+    /** 尝试计入深度为 [depth] 的节点；超过 [NodeReadLimits.maxNodes] 时标记截断并返回 false。 */
+    fun enter(depth: Int, stopRequested: () -> Boolean): Boolean {
+        if (!checkStop(stopRequested)) return false
+        if (visited >= limits.maxNodes) {
+            truncated = true
+            return false
+        }
+        visited++
+        if (depth > maxDepthReached) maxDepthReached = depth
+        return true
+    }
+
+    /** 深度 [depth] 的节点存在子节点时是否允许继续向下；到达 [NodeReadLimits.maxDepth] 时标记截断。 */
+    fun allowChildren(depth: Int): Boolean {
+        if (depth >= limits.maxDepth) {
+            truncated = true
+            return false
+        }
+        return true
+    }
+
+    fun markTruncated() {
+        truncated = true
+    }
+}
+
+/**
  * T12 节点树读取封装：读取当前活动窗口根节点并转换为不可变 [AccessibilityNodeSnapshot] 树。
  *
  * - 字段：text / viewId / description / className / packageName / boundsInScreen / clickable / enabled /
@@ -193,46 +243,32 @@ object AccessibilityNodeReader {
     }
 
     private class Traversal(
-        private val limits: NodeReadLimits,
+        limits: NodeReadLimits,
         private val stopRequested: () -> Boolean,
     ) {
-        var visited = 0
-        var maxDepthReached = 0
-        var truncated = false
-        var stopped = false
+        private val budget = NodeTraversalBudget(limits)
+        val visited: Int get() = budget.visited
+        val maxDepthReached: Int get() = budget.maxDepthReached
+        val truncated: Boolean get() = budget.truncated
+        val stopped: Boolean get() = budget.stopped
 
         fun visit(node: AccessibilityNodeInfo, depth: Int): AccessibilityNodeSnapshot? {
-            if (stopped) return null
-            if (stopRequested()) {
-                stopped = true
-                return null
-            }
-            if (visited >= limits.maxNodes) {
-                truncated = true
-                return null
-            }
-            visited++
-            if (depth > maxDepthReached) maxDepthReached = depth
+            if (!budget.enter(depth, stopRequested)) return null
 
             val bounds = Rect()
             runCatching { node.getBoundsInScreen(bounds) }
             val childCount = runCatching { node.childCount }.getOrDefault(0)
             val children = mutableListOf<AccessibilityNodeSnapshot>()
             if (childCount > 0) {
-                if (depth >= limits.maxDepth) {
-                    truncated = true
-                } else {
+                if (budget.allowChildren(depth)) {
                     for (i in 0 until childCount) {
-                        if (stopped) break
-                        if (stopRequested()) {
-                            stopped = true
-                            break
-                        }
+                        if (budget.stopped) break
+                        if (!budget.checkStop(stopRequested)) break
                         val child = runCatching { node.getChild(i) }.getOrNull() ?: continue
                         try {
                             val childSnapshot = visit(child, depth + 1)
                             if (childSnapshot == null) {
-                                if (!stopped) truncated = true
+                                if (!budget.stopped) budget.markTruncated()
                                 break
                             }
                             children += childSnapshot

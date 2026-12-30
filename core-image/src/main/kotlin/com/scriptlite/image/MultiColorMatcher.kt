@@ -151,6 +151,26 @@ object MultiColorMatcher {
         stats: MultiColorSearchStats? = null,
         limits: RegionLimitConfig = RegionLimitConfig(),
         stopRequested: () -> Boolean = { false },
+    ): MatchPoint? = findMultiColorInRegion(
+        buffer = buffer,
+        firstColor = firstColor,
+        offsets = offsets,
+        region = PixelRegion.fromRect(region),
+        config = config,
+        stats = stats,
+        limits = limits,
+        stopRequested = stopRequested,
+    )
+
+    internal fun findMultiColorInRegion(
+        buffer: PixelBuffer,
+        firstColor: Int,
+        offsets: List<ColorOffset>,
+        region: PixelRegion,
+        config: ColorMatchConfig = ColorMatchConfig(),
+        stats: MultiColorSearchStats? = null,
+        limits: RegionLimitConfig = RegionLimitConfig(),
+        stopRequested: () -> Boolean = { false },
     ): MatchPoint? {
         stats?.reset()
         stats?.offsetCount = offsets.size
@@ -178,7 +198,7 @@ object MultiColorMatcher {
                 stats?.rejected = true
                 fail(stats, message)
             }
-            stats?.searchedRegion = Rect(clipped)
+            stats?.searchedRegion = clipped.toRect()
 
             val pixels = try {
                 buffer.rawPixels()

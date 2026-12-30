@@ -196,6 +196,24 @@ object ColorMatcher {
         stats: ColorSearchStats? = null,
         limits: RegionLimitConfig = RegionLimitConfig(),
         stopRequested: () -> Boolean = { false },
+    ): MatchPoint? = findColorInRegion(
+        buffer = buffer,
+        color = color,
+        region = PixelRegion.fromRect(region),
+        config = config,
+        stats = stats,
+        limits = limits,
+        stopRequested = stopRequested,
+    )
+
+    internal fun findColorInRegion(
+        buffer: PixelBuffer,
+        color: Int,
+        region: PixelRegion,
+        config: ColorMatchConfig = ColorMatchConfig(),
+        stats: ColorSearchStats? = null,
+        limits: RegionLimitConfig = RegionLimitConfig(),
+        stopRequested: () -> Boolean = { false },
     ): MatchPoint? = scan(
         buffer, color, region, config, maxResults = 1, stats = stats, limits = limits,
         stopRequested = stopRequested,
@@ -244,6 +262,26 @@ object ColorMatcher {
         color: Int,
         region: Rect,
         config: ColorMatchConfig,
+        maxResults: Int = DEFAULT_MAX_RESULTS,
+        stats: ColorSearchStats? = null,
+        limits: RegionLimitConfig = RegionLimitConfig(),
+        stopRequested: () -> Boolean = { false },
+    ): List<MatchPoint> = findAllColorsInRegion(
+        buffer = buffer,
+        color = color,
+        region = PixelRegion.fromRect(region),
+        config = config,
+        maxResults = maxResults,
+        stats = stats,
+        limits = limits,
+        stopRequested = stopRequested,
+    )
+
+    internal fun findAllColorsInRegion(
+        buffer: PixelBuffer,
+        color: Int,
+        region: PixelRegion,
+        config: ColorMatchConfig = ColorMatchConfig(),
         maxResults: Int = DEFAULT_MAX_RESULTS,
         stats: ColorSearchStats? = null,
         limits: RegionLimitConfig = RegionLimitConfig(),
@@ -360,7 +398,7 @@ object ColorMatcher {
     private fun scan(
         buffer: PixelBuffer,
         color: Int,
-        region: Rect,
+        region: PixelRegion,
         config: ColorMatchConfig,
         maxResults: Int,
         stats: ColorSearchStats?,
@@ -389,7 +427,7 @@ object ColorMatcher {
                 stats?.rejected = true
                 fail(stats, message)
             }
-            stats?.searchedRegion = Rect(clipped)
+            stats?.searchedRegion = clipped.toRect()
 
             val pixels = try {
                 buffer.rawPixels()

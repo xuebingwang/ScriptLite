@@ -1,0 +1,89 @@
+ScriptLite T80 单元测试证据（纯 JVM，设备无关）
+时间: 2026-12-30 10:09:30 
+任务: T80 单元测试：找色/多点/模板/选择器
+设备: 不适用（JVM 单元测试，未连接真机，不产生 app-T80-* 真机截图）
+环境: JDK 21 (/home/laoban/Downloads/jdk21), Gradle 8.11.1, JUnit 4.13.2 (testImplementation only)
+命令: JAVA_HOME=/home/laoban/Downloads/jdk21 ./gradlew :core-image:testDebugUnitTest :core-a11y:testDebugUnitTest --rerun-tasks --console=plain
+结果: BUILD SUCCESSFUL
+
+[core-image]
+  com.scriptlite.image.ColorMatcherTest: tests=12 failures=0 skipped=0 time=0.246s
+    - PASS euclideanBoundaryIsInclusiveAndOverFails (0.033s)
+    - PASS similarityScoreMatchesDocumentedFormula (0.000s)
+    - PASS releasedBufferRaisesIllegalStateAndRecordsStatsError (0.006s)
+    - PASS similarityPercentBoundaryAndExactMatch (0.003s)
+    - PASS findAllColorsIsRowMajorAndHonorsMaxResults (0.059s)
+    - PASS stridePaddingIsNotScanned (0.001s)
+    - PASS defaultsStayCompatible (0.001s)
+    - PASS channelToleranceBoundaryIsInclusiveAndFractionalThresholdFloors (0.003s)
+    - PASS stopSignalInterruptsBeforeAndDuringScan (0.002s)
+    - PASS regionIsClippedAndCoordinatesRemainAbsolute (0.042s)
+    - PASS alphaChannelIsIgnored (0.000s)
+    - PASS regionLimitsAndInvalidConfigRejectBeforeScanning (0.088s)
+  com.scriptlite.image.MultiColorMatcherTest: tests=8 failures=0 skipped=0 time=0.040s
+    - PASS thresholdAlgorithmsUseSameBoundarySemanticsAsColorMatcher (0.004s)
+    - PASS offsetOutsideImageFailsCandidateWhileOffsetOutsideRegionIsAllowed (0.002s)
+    - PASS defaultsAndOffsetCapStayCompatible (0.003s)
+    - PASS regionClipAbsoluteCoordinatesAndStrideAreHonored (0.008s)
+    - PASS zeroOffsetsOnlyRequiresBaseColor (0.004s)
+    - PASS offsetMismatchShortCircuitsAndStopSignalInterrupts (0.004s)
+    - PASS regionLimitsRejectAndReleasedBufferRecordsError (0.006s)
+    - PASS eightOffsetsMatchAndNineOffsetsAreRejected (0.007s)
+  com.scriptlite.image.PixelBufferTest: tests=10 failures=0 skipped=0 time=0.048s
+    - PASS invalidLayoutsAreRejected (0.017s)
+    - PASS getPixelsHonorsDestinationStrideOffsetAndValidatesBounds (0.011s)
+    - PASS fromPixelsCopiesWhileWrapBorrows (0.001s)
+    - PASS fromGrayConvertsBackToOpaqueArgb (0.001s)
+    - PASS releaseIsIdempotentAndBlocksAllReads (0.006s)
+    - PASS cropClipsAndUsesCompactRowLayout (0.001s)
+    - PASS rgbaRoundTripAndChannelValidation (0.003s)
+    - PASS strideMustCoverWidthAndPixelsAreReadPerRow (0.003s)
+    - PASS clipRegionClipsToBoundsAndRejectsEmptyOrOutside (0.001s)
+    - PASS toGrayImageRespectsStrideRegionAndBt601Formula (0.002s)
+  com.scriptlite.image.TemplateMatcherTest: tests=8 failures=0 skipped=0 time=0.042s
+    - PASS regionLimitsAndReleasedBufferAreObservable (0.019s)
+    - PASS sadScoreIsExactAndThresholdIsInclusive (0.007s)
+    - PASS nullPreparedAndInvalidThresholdRecordStatsError (0.005s)
+    - PASS nccThresholdBoundaryAndFlatTemplateBehavior (0.003s)
+    - PASS defaultsStayCompatible (0.000s)
+    - PASS nccFindsExactMatchWithStrideAndReturnsAbsoluteCoordinates (0.001s)
+    - PASS templateLargerThanRegionReturnsNullAndInvalidRegionThrows (0.003s)
+    - PASS stopSignalReturnsNull (0.002s)
+[core-a11y]
+  com.scriptlite.a11y.NodeReaderLimitsTest: tests=5 failures=0 skipped=0 time=0.034s
+    - PASS readLimitsDefaultsAndValidation (0.024s)
+    - PASS budgetCanForciblyMarkTruncatedWhenParentLoopAborts (0.002s)
+    - PASS budgetStopSignalWinsAndIsSticky (0.002s)
+    - PASS budgetStopsAtMaxNodesAndMarksTruncated (0.003s)
+    - PASS budgetDepthBoundaryOnlyAllowsChildrenBelowMaxDepth (0.001s)
+  com.scriptlite.a11y.NodeSelectorTest: tests=12 failures=0 skipped=0 time=0.121s
+    - PASS findWithoutConnectedServiceReportsNotConnectedWithoutCrash (0.068s)
+    - PASS clearedOrMissingHandlesReportStaleAndRecordLastError (0.011s)
+    - PASS parserAcceptsAllFieldsIncludingFalseClickableAndDescribeOrder (0.005s)
+    - PASS parserValidatesTypesAndReportsFirstErrorInFieldOrder (0.001s)
+    - PASS selectorMatchesUseAndSemanticsAndExactText (0.001s)
+    - PASS collectMatchesIsPreOrderWithChildIndexPaths (0.004s)
+    - PASS resolveHandleInTreeHonorsStopDuringPathWalk (0.002s)
+    - PASS collectMatchesHonorsStopSignal (0.001s)
+    - PASS resolveHandleInTreeDetectsPackagePathAndIdentityStaleness (0.019s)
+    - PASS resolveHandleInTreeReturnsAliveAndRefreshesSnapshot (0.000s)
+    - PASS findAndExistsValidateSelectorsBeforeReadingTree (0.005s)
+    - PASS parserRejectsNullEmptyAndBlankSelectors (0.001s)
+
+汇总: 55 个用例，失败 0，跳过 0；core-image 38（PixelBuffer 10, ColorMatcher 12, MultiColorMatcher 8, TemplateMatcher 8），core-a11y 17（NodeSelector 12, NodeReaderLimits 5）
+覆盖边界: 三种阈值算法边界/小数阈值、region 裁剪与源图绝对坐标、stride 填充不扫描、多点偏移上限 8 与第 9 个拒绝、偏移越界、maxResults/像素上限、stop 信号、节点选择器 AND/exact/parser、前序遍历路径、句柄包名/路径/身份指纹过期、节点遍历 maxNodes/maxDepth/截断/停止粘性
+全量回归命令: JAVA_HOME=/home/laoban/Downloads/jdk21 ./gradlew test --console=plain -> BUILD SUCCESSFUL
+
+原始构建日志尾部:
+> Task :core-image:compileDebugUnitTestKotlin
+> Task :core-image:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :core-image:processDebugUnitTestJavaRes
+> Task :core-a11y:compileDebugUnitTestKotlin
+> Task :core-a11y:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :core-a11y:processDebugUnitTestJavaRes
+> Task :core-image:testDebugUnitTest
+> Task :core-a11y:testDebugUnitTest
+[Incubating] Problems report is available at: file:///home/laoban/Projects/code/game/ScriptLite/build/reports/problems/problems-report.html
+
+BUILD SUCCESSFUL in 13s
+30 actionable tasks: 30 executed

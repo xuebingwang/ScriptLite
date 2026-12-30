@@ -170,6 +170,24 @@ object ImageMatcher {
         stats: ImageSearchStats? = null,
         limits: RegionLimitConfig = RegionLimitConfig(),
         stopRequested: () -> Boolean = { false },
+    ): ImageMatch? = findImageInRegion(
+        prepared = prepared,
+        source = source,
+        region = PixelRegion.fromRect(region),
+        config = config,
+        stats = stats,
+        limits = limits,
+        stopRequested = stopRequested,
+    )
+
+    internal fun findImageInRegion(
+        prepared: PreparedTemplate?,
+        source: PixelBuffer,
+        region: PixelRegion,
+        config: TemplateMatchConfig = TemplateMatchConfig(),
+        stats: ImageSearchStats? = null,
+        limits: RegionLimitConfig = RegionLimitConfig(),
+        stopRequested: () -> Boolean = { false },
     ): ImageMatch? {
         stats?.reset()
         stats?.algorithm = config.algorithm
@@ -198,13 +216,13 @@ object ImageMatcher {
                 stats?.rejected = true
                 fail(stats, message)
             }
-            stats?.searchedRegion = Rect(clipped)
-            stats?.searchedPixels = clipped.width().toLong() * clipped.height()
+            stats?.searchedRegion = clipped.toRect()
+            stats?.searchedPixels = clipped.width.toLong() * clipped.height
 
             if (stopRequested()) return null
             val inner = SearchStats()
             val result = try {
-                TemplateMatcher.findImage(prepared, source, clipped, config, inner, stopRequested)
+                TemplateMatcher.findImageInRegion(prepared, source, clipped, config, inner, stopRequested)
             } catch (e: IllegalArgumentException) {
                 stats?.parameterError = e.message ?: e.toString()
                 throw e

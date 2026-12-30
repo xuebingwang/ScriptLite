@@ -1,7 +1,5 @@
 package com.scriptlite.image
 
-import android.graphics.Rect
-
 /**
  * T27 图色区域与扫描约束策略（[ImageMatcher] 与 [ColorMatcher] 共享）。
  *
@@ -39,9 +37,9 @@ object RegionConstraints {
         return null
     }
 
-    internal fun validateClipped(clipped: Rect, limits: RegionLimitConfig): String? {
-        val width = clipped.width()
-        val height = clipped.height()
+    internal fun validateClipped(clipped: PixelRegion, limits: RegionLimitConfig): String? {
+        val width = clipped.width
+        val height = clipped.height
         if (width < limits.minWidth || height < limits.minHeight) {
             return "region 小于最小区域 ${limits.minWidth}x${limits.minHeight}: $clipped (${width}x${height})"
         }

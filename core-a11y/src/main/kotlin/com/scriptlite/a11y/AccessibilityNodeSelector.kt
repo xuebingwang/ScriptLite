@@ -340,22 +340,8 @@ object AccessibilityNodeSelector {
             is NodeReadResult.Success -> read
         }
 
-        val matched = ArrayList<Pair<List<Int>, AccessibilityNodeSnapshot>>()
-        var stopped = false
-        fun visit(node: AccessibilityNodeSnapshot, path: List<Int>) {
-            if (stopped) return
-            if (stopRequested()) {
-                stopped = true
-                return
-            }
-            if (selector.matches(node)) matched += path to node
-            node.children.forEachIndexed { index, child ->
-                if (stopped) return
-                visit(child, path + index)
-            }
-        }
-        visit(success.root, emptyList())
-        if (stopped || stopRequested()) {
+        val matched = collectMatchesInTree(success.root, selector, stopRequested)
+        if (matched == null) {
             return NodeFindResult.Failure(
                 AccessibilityErrorCode.INTERRUPTED,
                 "节点查找被停止信号中断",
@@ -626,7 +612,16 @@ object AccessibilityNodeSelector {
             return NodeHandleResolution.Failure(read.errorCode, read.message)
         }
         val root = (read as NodeReadResult.Success).root
-        val locator = handle.locator
+        return resolveHandleInTree(handleId, root, handle.locator, stopRequested)
+    }
+
+    /** 对给定节点树快照执行句柄解析（与 [resolveHandle] 同一失效判定，供单测直接覆盖边界）。 */
+    internal fun resolveHandleInTree(
+        handleId: Long,
+        root: AccessibilityNodeSnapshot,
+        locator: NodeLocator,
+        stopRequested: () -> Boolean = { false },
+    ): NodeHandleResolution {
         if (root.packageName != locator.packageName) {
             return stale(
                 handleId,
@@ -670,6 +665,33 @@ object AccessibilityNodeSelector {
     }
 
     fun handleCount(): Int = NodeHandleStore.size()
+
+    /**
+     * 在节点树快照中按前序遍历收集匹配节点与子节点下标路径；收到停止信号返回 `null`。
+     * 与 [find] 使用同一匹配/路径/截断语义，供单测直接覆盖选择器遍历边界。
+     */
+    internal fun collectMatchesInTree(
+        root: AccessibilityNodeSnapshot,
+        selector: NodeSelector,
+        stopRequested: () -> Boolean = { false },
+    ): List<Pair<List<Int>, AccessibilityNodeSnapshot>>? {
+        val matched = ArrayList<Pair<List<Int>, AccessibilityNodeSnapshot>>()
+        var stopped = false
+        fun visit(node: AccessibilityNodeSnapshot, path: List<Int>) {
+            if (stopped) return
+            if (stopRequested()) {
+                stopped = true
+                return
+            }
+            if (selector.matches(node)) matched += path to node
+            node.children.forEachIndexed { index, child ->
+                if (stopped) return
+                visit(child, path + index)
+            }
+        }
+        visit(root, emptyList())
+        return if (stopped || stopRequested()) null else matched
+    }
 
     private fun containsSelectorMatch(
         root: AccessibilityNodeSnapshot,

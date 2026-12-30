@@ -96,6 +96,22 @@ object TemplateMatcher {
         config: TemplateMatchConfig = TemplateMatchConfig(),
         stats: SearchStats? = null,
         stopRequested: () -> Boolean = { false },
+    ): ImageMatch? = findImageInRegion(
+        prepared = prepared,
+        source = source,
+        region = PixelRegion.fromRect(region),
+        config = config,
+        stats = stats,
+        stopRequested = stopRequested,
+    )
+
+    internal fun findImageInRegion(
+        prepared: PreparedTemplate,
+        source: PixelBuffer,
+        region: PixelRegion,
+        config: TemplateMatchConfig = TemplateMatchConfig(),
+        stats: SearchStats? = null,
+        stopRequested: () -> Boolean = { false },
     ): ImageMatch? {
         require(config.threshold in 0f..1f) { "threshold 必须在 [0,1] 内: ${config.threshold}" }
         if (stopRequested()) return null
