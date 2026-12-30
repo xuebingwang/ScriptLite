@@ -15,12 +15,15 @@ import com.scriptlite.a11y.AccessibilityServiceStatus
 import com.scriptlite.a11y.AccessibilityStatusEvent
 import com.scriptlite.a11y.AccessibilityStatusMonitor
 import com.scriptlite.a11y.ScriptAccessibilityService
+import com.scriptlite.a11y.ScreenshotCapability
 
 /** T03 首页：产品简介、T11/T14 无障碍状态与引导、产品自检/阶段 B 入口与四个页面的快捷入口。 */
 class HomeFragment : Fragment() {
 
     private var accessibilityStatusView: TextView? = null
     private var accessibilityActionButton: TextView? = null
+    private var overlayStatusView: TextView? = null
+    private var overlayPermissionButton: TextView? = null
 
     private val statusListener: (AccessibilityStatusEvent) -> Unit = {
         view?.post { refreshAccessibilityStatus() }
@@ -52,6 +55,38 @@ class HomeFragment : Fragment() {
                     secondary = true,
                 ),
             )
+            if (!ScreenshotCapability.isSupported()) {
+                addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(1, context.dp(6)) })
+                addView(
+                    context.bodyText("提示：${ScreenshotCapability.unsupportedMessage()}", secondary = true).apply {
+                        id = R.id.screenshot_availability_notice
+                        contentDescription = "截图能力提示"
+                        setTextColor(Palette.warning)
+                    },
+                )
+            }
+        })
+
+        // T70：悬浮窗权限引导（未授权明确提示，点击跳转系统授权页；返回后 onResume 刷新状态）
+        page.addView(context.card().apply {
+            addView(context.sectionTitle("悬浮窗与运行控制"))
+            addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(1, context.dp(6)) })
+            overlayStatusView = context.bodyText("", secondary = true).apply {
+                id = R.id.home_overlay_status
+                contentDescription = "悬浮窗权限状态"
+            }.also { addView(it) }
+            addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(1, context.dp(10)) })
+            overlayPermissionButton = context.horizontalButton("去开启悬浮窗权限", primary = false) {
+                if (!OverlayPermission.openSettings(context)) {
+                    refreshOverlayStatus("无法打开悬浮窗权限设置，请手动在系统设置中授权")
+                    return@horizontalButton
+                }
+                refreshOverlayStatus()
+            }.apply {
+                id = R.id.home_overlay_permission
+                contentDescription = "悬浮窗权限按钮"
+            }.also { addView(it) }
+            refreshOverlayStatus()
         })
 
         page.addView(context.card().apply {
@@ -115,6 +150,16 @@ class HomeFragment : Fragment() {
         super.onResume()
         AccessibilityStatusMonitor.addListener(statusListener)
         refreshAccessibilityStatus()
+        refreshOverlayStatus()
+    }
+
+    private fun refreshOverlayStatus(extraNotice: String? = null) {
+        val view = overlayStatusView ?: return
+        val context = activity ?: return
+        val granted = OverlayPermission.canDrawOverlays(context)
+        overlayPermissionButton?.text = if (granted) "打开悬浮窗权限设置" else "去开启悬浮窗权限"
+        view.text = OverlayPermission.statusText(context) + if (extraNotice != null) "\n$extraNotice" else ""
+        view.setTextColor(if (granted) Palette.accent else Palette.warning)
     }
 
     override fun onPause() {

@@ -21,6 +21,7 @@ import com.scriptlite.a11y.ScreenshotCache
 import com.scriptlite.a11y.ScreenshotCacheRequest
 import com.scriptlite.a11y.ScreenshotCacheResult
 import com.scriptlite.a11y.ScriptAccessibilityService
+import com.scriptlite.a11y.ScreenshotCapability
 import com.scriptlite.image.ColorMatchAlgorithm
 import com.scriptlite.image.ColorMatchConfig
 import com.scriptlite.image.ColorMatcher
@@ -1481,6 +1482,9 @@ class ScriptHost(
 
     private fun captureBlocking(): Map<String, Any?>? {
         if (stopSignal()) return null
+        if (!ScreenshotCapability.isSupported()) {
+            return err("SCREENSHOT_CONFIG_INVALID", ScreenshotCapability.unsupportedMessage())
+        }
         if (!ScriptAccessibilityService.isConnected) {
             return err("NOT_CONNECTED", "无障碍服务未连接，无法截图")
         }

@@ -231,6 +231,15 @@ object ScreenshotProvider {
      * 提交系统前的前置检查。返回 null 表示允许提交；否则返回复用 T10 错误码的拒绝原因。
      */
     private fun preconditionRejection(now: Long): AccessibilityError? {
+        // API < 30（Android 10 及以下）没有 takeScreenshot()：优先给出明确的“需 Android 11+”提示，
+        // 不能被“未连接”或平台异常掩盖成模糊失败。
+        if (!ScreenshotCapability.isSupported()) {
+            return AccessibilityError(
+                AccessibilityErrorCode.SCREENSHOT_CONFIG_INVALID,
+                ScreenshotCapability.unsupportedMessage(),
+                now,
+            )
+        }
         val service = ScriptAccessibilityService.instance
         if (service == null) {
             return AccessibilityError(

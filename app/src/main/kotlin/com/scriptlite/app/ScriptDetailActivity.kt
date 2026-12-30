@@ -11,6 +11,7 @@ import android.view.View
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import com.scriptlite.a11y.ScreenshotCapability
 import com.scriptlite.script.QuickJsScriptEngine
 import com.scriptlite.script.ScriptEngineConfig
 import com.scriptlite.script.ScriptEvaluationException
@@ -42,6 +43,7 @@ class ScriptDetailActivity : Activity() {
         const val EXTRA_AUTO_RUN = "auto_run"
         private const val PREVIEW_LINES = 60
         private const val TIMEOUT_MS = 20_000L
+        private const val FLOATING_FINAL_HIDE_MS = 15_000L
     }
 
     private lateinit var statusText: TextView
@@ -49,6 +51,12 @@ class ScriptDetailActivity : Activity() {
     private lateinit var runButton: TextView
     private lateinit var stopButton: TextView
     private lateinit var clearLogButton: TextView
+    private var overlayStatusText: TextView? = null
+    private var overlayPermissionButton: TextView? = null
+    private var floatingController: FloatingController? = null
+    private val floatingHideRunnable = Runnable {
+        if (!running) floatingController?.hide()
+    }
     private var activeFile: File? = null
     private var pathText: TextView? = null
     private var sizeText: TextView? = null
@@ -70,6 +78,7 @@ class ScriptDetailActivity : Activity() {
     private var running = false
     @Volatile
     private var engineRef: QuickJsScriptEngine? = null
+    private var overlayRevokedWhileRunning = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -80,6 +89,11 @@ class ScriptDetailActivity : Activity() {
             return
         }
         activeFile = file
+        floatingController = FloatingController(
+            context = this,
+            onStop = { requestStop() },
+            onPermissionRevoked = { onOverlayPermissionRevoked() },
+        )
         buildUi(file)
         if (intent.getBooleanExtra(EXTRA_AUTO_RUN, false)) {
             runScript(file)
@@ -93,11 +107,21 @@ class ScriptDetailActivity : Activity() {
             refreshFileInfo(file)
             refreshPreview(file)
         }
+        refreshOverlayPermissionUi()
+    }
+
+    override fun onStop() {
+        if (!running) floatingController?.hide()
+        super.onStop()
     }
 
     override fun onDestroy() {
         currentRunId++
+        mainHandler.removeCallbacks(floatingHideRunnable)
         mainHandler.removeCallbacksAndMessages(null)
+        floatingController?.hide()
+        floatingController = null
+        engineRef?.stop()
         scope.cancel()
         super.onDestroy()
     }
@@ -132,6 +156,40 @@ class ScriptDetailActivity : Activity() {
                 refreshFileInfo(file)
             },
         )
+
+        // T70/T71：运行控制与悬浮窗权限引导（详情页与首页使用同一权限状态与系统授权入口）
+        page.addView(
+            card().apply {
+                addView(sectionTitle("运行控制"))
+                addView(View(this@ScriptDetailActivity).apply { layoutParams = LinearLayout.LayoutParams(1, dp(6)) })
+                overlayStatusText = bodyText("", secondary = true).apply {
+                    id = R.id.script_detail_overlay_status
+                    contentDescription = "悬浮窗权限状态"
+                }.also { addView(it) }
+                addView(View(this@ScriptDetailActivity).apply { layoutParams = LinearLayout.LayoutParams(1, dp(8)) })
+                overlayPermissionButton = horizontalButton("去开启悬浮窗权限", primary = false) {
+                    if (!OverlayPermission.openSettings(this@ScriptDetailActivity)) {
+                        refreshOverlayPermissionUi("无法打开悬浮窗权限设置，请手动在系统设置中授权")
+                    } else {
+                        refreshOverlayPermissionUi()
+                    }
+                }.apply {
+                    id = R.id.script_detail_overlay_permission
+                    contentDescription = "悬浮窗权限按钮"
+                }.also { addView(it) }
+                refreshOverlayPermissionUi()
+            },
+        )
+
+        if (!ScreenshotCapability.isSupported()) {
+            page.addView(
+                bodyText("提示：${ScreenshotCapability.unsupportedMessage()}", secondary = true).apply {
+                    id = R.id.screenshot_availability_notice
+                    contentDescription = "截图能力提示"
+                    setTextColor(Palette.warning)
+                },
+            )
+        }
 
         page.addView(
             card().apply {
@@ -224,10 +282,35 @@ class ScriptDetailActivity : Activity() {
             if (preview.isBlank()) "（空文件）" else preview + if (truncated) "\n…（仅预览前 $PREVIEW_LINES 行）" else ""
     }
 
+    private fun refreshOverlayPermissionUi(extraNotice: String? = null) {
+        val context = this
+        val granted = OverlayPermission.canDrawOverlays(context)
+        overlayPermissionButton?.text = if (granted) "打开悬浮窗权限设置" else "去开启悬浮窗权限"
+        overlayStatusText?.let { view ->
+            view.text = OverlayPermission.statusText(context) +
+                if (extraNotice != null) "\n$extraNotice" else ""
+            view.setTextColor(if (granted) Palette.accent else Palette.warning)
+        }
+    }
+
+    private fun onOverlayPermissionRevoked() {
+        runOnUiThread {
+            if (running) overlayRevokedWhileRunning = true
+            refreshOverlayPermissionUi(
+                if (running) {
+                    "提示：悬浮窗权限已被撤销，悬浮控制条已隐藏；脚本仍在运行，可在本页点击“停止脚本”。"
+                } else {
+                    "提示：悬浮窗权限已被撤销，悬浮控制条已隐藏。"
+                },
+            )
+        }
+    }
+
     private fun runScript(file: File) {
         if (running) return
         running = true
         engineRef = null
+        overlayRevokedWhileRunning = false
         stopRequestCount = 0
         firstStopRequestedAtMs = -1L
         val runId = ++currentRunId
@@ -238,8 +321,22 @@ class ScriptDetailActivity : Activity() {
         runButton.isEnabled = false
         runButton.alpha = 0.6f
         stopButton.alpha = 1f
-        statusText.text = "状态：准备截图帧…"
+        statusText.text = "状态：运行中（准备截图帧…）"
         logText.text = "日志：-"
+        mainHandler.removeCallbacks(floatingHideRunnable)
+
+        // T70/T71：已授权则显示悬浮控制条；未授权/显示失败明确提示，但不阻断脚本执行。
+        val overlayGranted = OverlayPermission.canDrawOverlays(this)
+        if (overlayGranted) {
+            val shown = floatingController?.show(file.name, "运行中") == true
+            if (shown) {
+                refreshOverlayPermissionUi()
+            } else {
+                refreshOverlayPermissionUi("提示：悬浮控制条显示失败（权限可能已撤销或系统限制），本次运行不显示悬浮控制条。")
+            }
+        } else {
+            refreshOverlayPermissionUi("提示：未授予悬浮窗权限，本次运行不显示悬浮控制条；请点击“去开启悬浮窗权限”授权后重试。")
+        }
 
         val source = LocalLibrary.readText(file)
 
@@ -309,6 +406,19 @@ class ScriptDetailActivity : Activity() {
             // 结束时兜底刷新一次，确保异常/停止路径下日志不丢。
             renderLogs(runId, buffer)
             running = false
+            val finalOverlayLabel = when {
+                stoppedByUser -> "已停止"
+                statusLine.startsWith("状态：执行失败") -> "执行失败"
+                else -> "已完成"
+            }
+            floatingController?.updateStatus(finalOverlayLabel)
+            floatingController?.setRunning(false)
+            if (overlayRevokedWhileRunning) {
+                overlayRevokedWhileRunning = false
+                refreshOverlayPermissionUi("提示：悬浮窗权限已被撤销，悬浮控制条已隐藏；脚本已结束。")
+            }
+            mainHandler.removeCallbacks(floatingHideRunnable)
+            mainHandler.postDelayed(floatingHideRunnable, FLOATING_FINAL_HIDE_MS)
             runButton.isEnabled = true
             runButton.alpha = 1f
             stopButton.alpha = 0.5f
@@ -402,6 +512,7 @@ class ScriptDetailActivity : Activity() {
         }
         stopRequestCount++
         statusText.text = "状态：正在停止…（stop 请求 $stopRequestCount 次）"
+        floatingController?.updateStatus("正在停止…")
         engineRef?.stop()
     }
 }

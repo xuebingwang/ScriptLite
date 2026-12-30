@@ -1,0 +1,28 @@
+== :app T70 真机验收（悬浮窗权限引导 + 截图入口需 Android 11+ 提示）==
+device: PPG-AN00 API 37
+wm size: Physical size: 1264x2800
+apk: app/build/outputs/apk/debug/app-debug.apk bytes=9985881 sha256=2fb8c16a94e069e874c20866a3bc60ec37225c5cbb565595a433edd3b12e343b
+[state] 初始悬浮窗权限=default 无障碍enabled=0 services=null
+[PASS][PPG-AN00 API 37] Manifest/源码核对通过：versionName=0.2.0-alpha、仅 SYSTEM_ALERT_WINDOW、无 INTERNET、内部 Activity exported=false；OverlayPermission 统一权限检测/跳转；首页/详情页/关于页接入；ScreenshotCapability(API 30/需 Android 11+) 并在 provider/host/五个入口提示与拦截；20 项公开 API 不变；无新自检页/OpenCV/依赖
+[install] adb install -r app/build/outputs/apk/debug/app-debug.apk
+Performing Streamed Install
+Success
+[PASS][PPG-AN00 API 37] PPG-AN00 API 37 首次启动隐私门禁通过，底部四页导航保留
+[screenshot] docs/evidence/app-T70-home-denied.png (403667 bytes)
+[PASS][PPG-AN00 API 37] PPG-AN00 API 37 首页未授权提示 + “去开启悬浮窗权限”按钮可见；API 37 >= 30 截图能力可用，首页不显示“需 Android 11+”限制提示
+[screenshot] docs/evidence/app-T70-settings-jump.png (136428 bytes)
+[PASS][PPG-AN00 API 37] PPG-AN00 API 37 首页点击“去开启悬浮窗权限”跳转到系统悬浮窗权限设置（com.android.settings/.Settings$OverlaySettingsActivity -> com.android.settings/com.hihonor.settingslib.SubSettings），并定位到 ScriptLite 授权开关
+[screenshot] docs/evidence/app-T70-home-granted.png (388641 bytes)
+[PASS][PPG-AN00 API 37] PPG-AN00 API 37 系统设置页打开悬浮窗开关后返回首页：onResume 刷新为“已授权 / 打开悬浮窗权限设置”
+[screenshot] docs/evidence/app-T70-detail-granted.png (221968 bytes)
+[screenshot] docs/evidence/app-T70-detail-running.png (207089 bytes)
+[PASS][PPG-AN00 API 37] PPG-AN00 API 37 授权后详情页显示“已授权”；执行脚本时悬浮控制条真实出现（TYPE_APPLICATION_OVERLAY/FLAG_NOT_FOCUSABLE/x=100,y=200，标题=运行中|t70-overlay.js），脚本结束后自动移除
+[screenshot] docs/evidence/app-T70-detail-denied-run.png (334525 bytes)
+[PASS][PPG-AN00 API 37] PPG-AN00 API 37 未授权运行脚本：详情页明确提示“未授予悬浮窗权限，本次运行不显示悬浮控制条”，不显示悬浮窗且脚本正常执行完成
+[screenshot] docs/evidence/app-T70-detail-settings-jump.png (137217 bytes)
+[screenshot] docs/evidence/app-T70-detail-granted-after-settings.png (323999 bytes)
+[PASS][PPG-AN00 API 37] PPG-AN00 API 37 详情页权限按钮跳转系统悬浮窗权限设置（com.android.settings/.Settings$OverlaySettingsActivity -> com.android.settings/com.hihonor.settingslib.SubSettings）并授权成功，返回详情页刷新为已授权
+[PASS][PPG-AN00 API 37] PPG-AN00 API 37 为 Android 11+，跳过 API < 30 拦截验证
+[screenshot] docs/evidence/app-T70-home-final.png (404286 bytes)
+[PASS][PPG-AN00 API 37] PPG-AN00 API 37 清理脚本/模板/临时文件并恢复悬浮窗权限(default)与无障碍开关后：脚本页/模板页恢复空态，logcat -b crash 无本应用 FATAL
+RESULT: ALL PASS

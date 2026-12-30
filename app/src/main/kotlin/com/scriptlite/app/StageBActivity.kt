@@ -17,6 +17,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import com.scriptlite.a11y.AccessibilityError
 import com.scriptlite.a11y.AccessibilityErrorCode
 import com.scriptlite.a11y.AccessibilityGestureExecutor
@@ -34,6 +35,7 @@ import com.scriptlite.a11y.NodeReadLimits
 import com.scriptlite.a11y.NodeReadResult
 import com.scriptlite.a11y.NodeReadStats
 import com.scriptlite.a11y.ScriptAccessibilityService
+import com.scriptlite.a11y.ScreenshotCapability
 import com.scriptlite.a11y.ScreenshotCache
 import com.scriptlite.a11y.ScreenshotCacheResult
 import com.scriptlite.a11y.ScreenshotCacheSnapshot
@@ -577,6 +579,17 @@ class StageBActivity : Activity() {
             setPadding(0, dp(4), 0, dp(6))
         })
 
+        if (!ScreenshotCapability.isSupported()) {
+            root.addView(TextView(this).apply {
+                id = R.id.screenshot_availability_notice
+                contentDescription = "截图能力提示"
+                text = "提示：" + ScreenshotCapability.unsupportedMessage()
+                textSize = 12f
+                setTextColor(Palette.warning)
+                setPadding(0, dp(4), 0, dp(4))
+            })
+        }
+
         val targetRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -731,6 +744,15 @@ class StageBActivity : Activity() {
     // 一键链路入口
     // ---------------------------------------------------------------------
     private fun runFullChain() {
+        // Android 10（API 29）及以下没有 AccessibilityService.takeScreenshot()：
+        // 截图入口必须给出明确“需 Android 11+”提示，不进入会静默失败的截图链路。
+        if (!ScreenshotCapability.isSupported()) {
+            val message = ScreenshotCapability.unsupportedMessage()
+            addAction("完整链路未执行：$message")
+            Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+            renderStatus()
+            return
+        }
         val snap = ScriptAccessibilityService.snapshot()
         val connected = snap.connected && snap.status == AccessibilityServiceStatus.CONNECTED
         if (!connected) {

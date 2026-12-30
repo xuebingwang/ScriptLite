@@ -21,4 +21,12 @@
     <item name="script_editor_run" type="id" />
     <item name="script_editor_back" type="id" />
     <item name="script_list_new" type="id" />
+    <item name="script_detail_overlay_status" type="id" />
+    <item name="script_detail_overlay_permission" type="id" />
+    <item name="home_overlay_status" type="id" />
+    <item name="home_overlay_permission" type="id" />
+    <item name="floating_root" type="id" />
+    <item name="floating_status" type="id" />
+    <item name="floating_stop" type="id" />
+    <item name="screenshot_availability_notice" type="id" />
 </resources>

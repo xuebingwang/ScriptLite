@@ -1,0 +1,20 @@
+== ScriptLite :app T70 Manifest / 悬浮窗权限引导与截图能力提示核对 ==
+device: PPG-AN00 API 37
+apk: app/build/outputs/apk/debug/app-debug.apk bytes=9985881 sha256=2fb8c16a94e069e874c20866a3bc60ec37225c5cbb565595a433edd3b12e343b
+
+PASS: versionName == 0.2.0-alpha -> 0.2.0-alpha
+PASS: application-label == ScriptLite -> application-label:'ScriptLite'
+PASS: 仅 SYSTEM_ALERT_WINDOW -> ["uses-permission: name='android.permission.SYSTEM_ALERT_WINDOW'"]
+PASS: merged manifest 无 INTERNET 权限
+PASS: 全部内部 Activity exported=false 且未新增自检页
+PASS: OverlayPermission：Settings.canDrawOverlays + ACTION_MANAGE_OVERLAY_PERMISSION(package URI)
+PASS: 首页接入 T70：未授权/已授权状态、跳转按钮、onResume 刷新与截图能力提示
+PASS: 脚本详情页接入 T70：权限状态/跳转按钮/未授权运行提示 + 总开关 show
+PASS: 关于页权限清单展示悬浮窗当前授权状态
+PASS: T70/T71 语义 id 齐全
+PASS: ScreenshotCapability：Android 11+（API 30）边界与“需 Android 11+”统一文案
+PASS: ScreenshotProvider / ScriptHost 在 API < 30 优先返回“需 Android 11+”
+PASS: 产品自检/阶段 B/T27 三个截图入口页显示提示并在 API < 30 拦截一键链路
+PASS: 公开 API 白名单保持 20 项不变 -> ['log', 'isConnected', 'screenSize', 'capture', 'findImage', 'findImageJson', 'findColor', 'findMultiColor', 'waitColor', 'waitMultiColor', 'waitImage', 'findNodes', 'refreshNode', 'isNodeStale', 'exists', 'waitExist', 'click', 'swipe', 'longPress', 'sleep']
+PASS: 无新增自检页/OpenCV/新依赖（quickjs 仍为 1.1.4）
+PASS: app 复用既有 core 模块（未新增模块依赖）

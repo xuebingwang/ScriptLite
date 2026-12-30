@@ -1,0 +1,26 @@
+== :app T71 真机验收（悬浮控制条：状态/停止/拖动 + 权限撤销处理）==
+device: PPG-AN00 API 37
+wm size: Physical size: 1264x2800
+apk: app/build/outputs/apk/debug/app-debug.apk bytes=9985881 sha256=2fb8c16a94e069e874c20866a3bc60ec37225c5cbb565595a433edd3b12e343b
+[state] 初始悬浮窗权限=default 无障碍enabled=0 services=null
+[PASS][PPG-AN00 API 37] Manifest/源码核对通过：versionName=0.2.0-alpha、仅 SYSTEM_ALERT_WINDOW、无 INTERNET、内部 Activity exported=false；FloatingController 窗口类型/FLAG/初始坐标/拖动/状态按钮/权限监听与 id 齐全；详情页单一 requestStop 承接悬浮窗与详情页停止，状态流转一致且生命周期清理；T70 引导与截图能力边界保持；20 项公开 API 不变；无新自检页/OpenCV/依赖
+[install] adb install -r app/build/outputs/apk/debug/app-debug.apk
+Performing Streamed Install
+Success
+[PASS][PPG-AN00 API 37] PPG-AN00 API 37 安装并进入主界面：隐私门禁通过，底部四页导航保留；测试前置悬浮窗权限=allow（真实绘制 TYPE_APPLICATION_OVERLAY 窗口）
+[screenshot] docs/evidence/app-T71-overlay-running.png (204221 bytes)
+[PASS][PPG-AN00 API 37] PPG-AN00 API 37 运行中：详情页状态“状态：运行中（准备截图帧…）”，悬浮控制条真实绘制 （标题=ScriptLiteFloating|运行中|t71-run.js，TYPE_APPLICATION_OVERLAY/fmt=TRANSLUCENT/fl=NOT_FOCUSABLE/gr=TOP START，初始坐标(100,200)，frame=(100, 335, 782, 495)，深色底像素=79222，橙色按钮像素=15628）
+[screenshot] docs/evidence/app-T71-overlay-dragged.png (211169 bytes)
+[PASS][PPG-AN00 API 37] PPG-AN00 API 37 拖动：从状态区 (180,345) 滑到 (430,685) 后窗口坐标 (100,200)→(348,537)，frame (100, 335, 782, 495)→(348, 672, 1030, 832)，状态仍为运行中且可见（深色底=79196，橙色按钮=15628）
+[screenshot] docs/evidence/app-T71-overlay-completed.png (286267 bytes)
+[PASS][PPG-AN00 API 37] PPG-AN00 API 37 脚本完成：悬浮窗状态更新为“已完成”（标题=ScriptLiteFloating|已完成|t71-run.js），位置保持拖动后的 (348,537)，按钮切换为“关闭”（橙色按钮像素=15422），详情页状态“执行完成（超时上限 20000ms）”且日志含 t71-run-end
+[PASS][PPG-AN00 API 37] PPG-AN00 API 37 点击悬浮窗“关闭”按钮 (914,751) 后窗口立即移除，不触发停止请求，详情页状态保持“状态：执行完成（超时上限 20000ms）”
+[screenshot] docs/evidence/app-T71-overlay-stopped.png (338951 bytes)
+[PASS][PPG-AN00 API 37] PPG-AN00 API 37 停止按钮：点击悬浮窗橙色“停止”按钮中心 (689,414)（按钮像素=15628），详情页状态“状态：执行失败（ScriptStoppedException）：脚本已停止（stop 请求 1 次，响应耗时 17ms）”，悬浮窗状态变为“已停止”（标题=ScriptLiteFloating|已停止|t71-stop.js，按钮仍可见像素=15422），日志含 sleep outcome=stopped 且无结束日志
+[PASS][PPG-AN00 API 37] PPG-AN00 API 37 已停止后点击悬浮窗“关闭”按钮 (689,414) 移除窗口；详情页状态与 stop 请求计数保持“stop 请求 1 次”不变
+[screenshot] docs/evidence/app-T71-overlay-revoked.png (256225 bytes)
+[screenshot] docs/evidence/app-T71-overlay-revoked-notice.png (469279 bytes)
+[PASS][PPG-AN00 API 37] PPG-AN00 API 37 权限撤销：运行中 appops deny SYSTEM_ALERT_WINDOW 后 4s 内悬浮窗安全移除（原窗口 title=ScriptLiteFloating|运行中|t71-revoke.js），详情页提示“悬浮窗权限已被撤销，悬浮控制条已隐藏；脚本仍在运行，可在本页点击‘停止脚本’。”且状态保持“状态：运行中（准备截图帧…）”；点击详情页“停止脚本”正常停止（stop 请求 1 次，响应耗时见状态），提示刷新为“脚本已结束”，无崩溃/无残留悬浮窗（截图 app-T71-overlay-revoked.png / app-T71-overlay-revoked-notice.png）
+[screenshot] docs/evidence/app-T71-home-final.png (403586 bytes)
+[PASS][PPG-AN00 API 37] PPG-AN00 API 37 清理脚本/模板/临时文件并恢复悬浮窗权限(default)与无障碍开关后：脚本页/模板页恢复空态、无悬浮窗残留，logcat -b crash 无本应用 FATAL
+RESULT: ALL PASS

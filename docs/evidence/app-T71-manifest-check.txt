@@ -1,0 +1,20 @@
+== ScriptLite :app T71 Manifest / 悬浮控制条（状态/停止/拖动/权限撤销）核对 ==
+device: PPG-AN00 API 37
+apk: app/build/outputs/apk/debug/app-debug.apk bytes=9985881 sha256=2fb8c16a94e069e874c20866a3bc60ec37225c5cbb565595a433edd3b12e343b
+
+PASS: versionName == 0.2.0-alpha -> 0.2.0-alpha
+PASS: application-label == ScriptLite -> application-label:'ScriptLite'
+PASS: 仅 SYSTEM_ALERT_WINDOW -> ["uses-permission: name='android.permission.SYSTEM_ALERT_WINDOW'"]
+PASS: merged manifest 无 INTERNET 权限
+PASS: 全部内部 Activity exported=false 且未新增 T70/T71 自检页
+PASS: FloatingController：TYPE_APPLICATION_OVERLAY + NOT_FOCUSABLE + TRANSLUCENT + TOP|START + (100,200)
+PASS: FloatingController：拖动 updateViewLayout + bounds 钳制 + 安全 add/remove
+PASS: FloatingController：状态同步/停止与关闭按钮/权限监听/撤销回调
+PASS: FloatingController：语义 id 与无障碍描述齐全
+PASS: ScriptDetailActivity：同一 requestStop 承接悬浮窗停止与详情页停止按钮（仅一处计数）
+PASS: ScriptDetailActivity：运行/结束状态与悬浮窗状态一致 + 自动隐藏/生命周期清理
+PASS: ScriptDetailActivity：权限撤销提示/结束后刷新与未授权不阻断脚本
+PASS: T70 权限引导与截图能力边界保持：OverlayPermission + ScreenshotCapability(API 30)
+PASS: 公开 API 白名单保持 20 项不变 -> ['log', 'isConnected', 'screenSize', 'capture', 'findImage', 'findImageJson', 'findColor', 'findMultiColor', 'waitColor', 'waitMultiColor', 'waitImage', 'findNodes', 'refreshNode', 'isNodeStale', 'exists', 'waitExist', 'click', 'swipe', 'longPress', 'sleep']
+PASS: 无新增自检页/OpenCV/新依赖（quickjs 仍为 1.1.4）
+PASS: app 复用既有 core 模块（未新增模块依赖）

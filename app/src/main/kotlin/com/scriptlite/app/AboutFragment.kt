@@ -48,7 +48,7 @@ class AboutFragment : Fragment() {
                 context.permissionRow(
                     "悬浮窗",
                     "SYSTEM_ALERT_WINDOW：运行脚本时显示悬浮控制条",
-                    if (overlayGranted) "已声明 · 当前已授权" else "已声明 · 当前未授权",
+                    if (overlayGranted) "已声明 · 当前已授权" else "已声明 · 当前未授权（可在首页或脚本详情页前往授权）",
                 ),
             )
             addView(
