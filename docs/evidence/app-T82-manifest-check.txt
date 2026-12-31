@@ -1,0 +1,18 @@
+== ScriptLite :app T82 Manifest / 裁剪模板找图链路核对 ==
+device: PPG-AN00 API 37
+apk: app/build/outputs/apk/debug/app-debug.apk bytes=9271537 sha256=f97a65b6f44e9b6667b97cb61f7b39d4efc18115188007adce6995187438b630
+
+PASS: versionName == 0.2.0-alpha -> 0.2.0-alpha
+PASS: application-label == ScriptLite -> application-label:'ScriptLite'
+PASS: 仅 SYSTEM_ALERT_WINDOW -> ["uses-permission: name='android.permission.SYSTEM_ALERT_WINDOW'"]
+PASS: merged manifest 无 INTERNET 权限
+PASS: 全部内部 Activity exported=false 且未新增 T81/T82 应用内自检页
+PASS: 无障碍配置保留 flagReportViewIds 并启用 flagIncludeNotImportantViews
+PASS: 公开 API 白名单保持 20 项不变 -> ['log', 'isConnected', 'screenSize', 'capture', 'findImage', 'findImageJson', 'findColor', 'findMultiColor', 'waitColor', 'waitMultiColor', 'waitImage', 'findNodes', 'refreshNode', 'isNodeStale', 'exists', 'waitExist', 'click', 'swipe', 'longPress', 'sleep']
+PASS: ScriptHost 保留 capture/findImage/waitImage/click 与等待统计链路
+PASS: 默认匹配配置保持 NCC@0.90 且坐标/尺寸语义未变
+PASS: 模板裁剪仍按源图像素坐标映射并输出 <源名>_crop.png
+PASS: 节点树最大节点/最大深度截断与统计字段保留
+PASS: 无新增 OpenCV/新依赖（quickjs 仍为 1.1.4）
+PASS: app 复用既有 core 模块（未新增模块依赖）
+PASS: T82 使用仓库外置 2D 游戏夹具（非 ScriptLite 页面）

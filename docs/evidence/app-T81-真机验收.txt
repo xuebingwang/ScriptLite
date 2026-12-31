@@ -1,0 +1,34 @@
+== :app T81 真机验收（普通 App 节点场景：text/viewId → click/setText → waitExist）==
+device: PPG-AN00 API 37
+wm size: Physical size: 1264x2800
+apk: app/build/outputs/apk/debug/app-debug.apk bytes=9271537 sha256=f97a65b6f44e9b6667b97cb61f7b39d4efc18115188007adce6995187438b630
+[state] 初始无障碍 enabled=0 services=null
+[PASS][PPG-AN00 API 37] Manifest/源码核对通过：versionName=0.2.0-alpha、仅 SYSTEM_ALERT_WINDOW、无 INTERNET、内部 Activity exported=false；无障碍配置启用 flagReportViewIds|flagIncludeNotImportantViews；节点错误码与 ScriptHost 正式链路保留；20 项公开 API 不变；无新增自检页/OpenCV/依赖
+[install] adb install -r app/build/outputs/apk/debug/app-debug.apk
+Performing Streamed Install
+Success
+[screenshot] docs/evidence/app-T81-privacy.png (448449 bytes)
+[PASS][PPG-AN00 API 37] 首次启动隐私门禁：显示隐私说明与权限清单，未同意前不进入主界面
+[screenshot] docs/evidence/app-T81-home.png (390762 bytes)
+[PASS][PPG-AN00 API 37] 同意隐私说明后进入主界面：底部四页导航保留
+[screenshot] docs/evidence/app-T81-off.png (377473 bytes)
+[PASS][PPG-AN00 API 37] 未连接失败路径：无障碍服务未开启时 findNodes/exists/waitExist 均抛 NOT_CONNECTED，脚本正常结束且宿主不崩溃
+[settings] list item ScriptLite: (252, 1527, 805, 1603)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=false
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='com.scriptlite.app/com.scriptlite.a11y.ScriptAccessibilityService' accessibility_enabled='1'
+[settings] bound: Service[label=ScriptLite, feedbackType[FEEDBACK_GENERIC], capabilities=161, eventTypes=[TYPE_WINDOW_STATE_CHANGED, TYPE_WINDOW_CONTENT_CHANGED], notificationTimeout=100, requestA11yBtn=false]}
+[screenshot] docs/evidence/app-T81-settings.png (144275 bytes)
+[PASS][PPG-AN00 API 37] 经系统无障碍设置页开启 ScriptLite 服务
+[screenshot] docs/evidence/app-T81-settings-search.png (320444 bytes)
+[screenshot] docs/evidence/app-T81-settings-log.png (324969 bytes)
+[PASS][PPG-AN00 API 37] 场景 A 系统设置（com.android.settings）：切窗后旧句柄 refreshNode/click 抛 NODE_STALE、isStale/isNodeStale=true；text 定位“蓝牙”标题并按 bounds 匹配 dashboard_tile 后 click（method=performAction fallback=false）真实打开蓝牙页并 waitExist(text='本设备名称') 命中；向上导航返回后 viewId 定位搜索框，setText('蓝牙') 成功并 waitExist(search_result_view/textContains='蓝牙') 命中
+[PASS][PPG-AN00 API 37] 设置场景失败路径：findNodes 不存在节点抛 NODE_NOT_FOUND、exists=false、waitExist 超时 1201ms 返回 null 且记录 outcome=timeout
+[screenshot] docs/evidence/app-T81-calculator.png (206705 bytes)
+[screenshot] docs/evidence/app-T81-calculator-log.png (338142 bytes)
+[PASS][PPG-AN00 API 37] 场景 B 计算器（com.hihonor.calculator）：text 定位数字“7”并 click(performAction) 成功；viewId 定位清除/数字/加号/等号逐个 click 成功，输入 12+3= 后 waitExist(viewId='formula' AND text='15') 命中并记录结果 15；最后清除恢复显示
+[screenshot] docs/evidence/app-T81-home-final.png (432807 bytes)
+[PASS][PPG-AN00 API 37] 清理注入文件并恢复无障碍开关（enabled=0, services=null）后：脚本页/模板页恢复空态，设备状态恢复初始
+[PASS][PPG-AN00 API 37] 已安装 APK 版本号为 0.2.0-alpha
+[crash] logcat -b crash 无本应用 FATAL 记录
+RESULT: ALL PASS

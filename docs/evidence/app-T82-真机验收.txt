@@ -1,0 +1,52 @@
+== :app T82 真机验收（裁剪模板 → findImage/waitImage → click 闭环 + T81 节点树补充确认）==
+device: PPG-AN00 API 37
+wm size: Physical size: 1264x2800
+apk: app/build/outputs/apk/debug/app-debug.apk bytes=9271537 sha256=f97a65b6f44e9b6667b97cb61f7b39d4efc18115188007adce6995187438b630
+[state] 初始无障碍 enabled=0 services=null
+[PASS][PPG-AN00 API 37] Manifest/源码核对通过：versionName=0.2.0-alpha、仅 SYSTEM_ALERT_WINDOW、无 INTERNET、内部 Activity exported=false；20 项公开 API 不变；默认 NCC@0.90 与匹配坐标/尺寸语义保留；T28 裁剪坐标映射与 T81 节点截断统计保留；无障碍配置保留 flagReportViewIds|flagIncludeNotImportantViews；无新增应用内自检页/OpenCV/依赖
+[install] adb install -r app/build/outputs/apk/debug/app-debug.apk
+Performing Streamed Install
+Success
+[screenshot] docs/evidence/app-T82-privacy.png (448100 bytes)
+[PASS][PPG-AN00 API 37] 首次启动隐私门禁：显示隐私说明与权限清单，未同意前不进入主界面
+[screenshot] docs/evidence/app-T82-home.png (390235 bytes)
+[PASS][PPG-AN00 API 37] 同意隐私说明后进入主界面：底部四页导航保留
+[screenshot] docs/evidence/app-T82-off.png (373973 bytes)
+[PASS][PPG-AN00 API 37] 未连接失败路径（T82）：无障碍服务未开启时 capture/findImage/waitImage 均抛 NOT_CONNECTED，脚本正常结束且宿主不崩溃
+[game] 本地 HTTP 服务已启动 fixture=/home/laoban/Projects/code/game/ScriptLite/scripts/fixtures/t82-game.html url=http://127.0.0.1:18765/t82-game.html reverse=ok
+[game] 真实 2D 游戏源截图 1264x2800 bytes=687301 sha256=840d26b88c984b2f64acdf7463e0547990faf74d765a50cd4fd4bd1ba1a10088 brightPixels=9537 path=docs/evidence/app-T82-game-source.png
+[screenshot] docs/evidence/app-T82-game-source-visible.png (687301 bytes)
+[seed] 已推送真实游戏截图到 /sdcard/Download/t82-game-source.png (687301 bytes)
+[screenshot] docs/evidence/app-T82-picker.png (204961 bytes)
+[screenshot] docs/evidence/app-T82-imported.png (202800 bytes)
+[PASS][PPG-AN00 API 37] T28 系统 SAF 导入成功：真实游戏截图 1264×2800 已导入为 t82-game-source.png，落盘字节一致 sha256=840d26b88c984b2f64acdf7463e0547990faf74d765a50cd4fd4bd1ba1a10088
+[crop] view=(70, 523, 1194, 1993) display=(300.2,523.0,663.6,1470.0) source_target=(455,756)-(809,1120) drag=(539,920)->(725,1111)
+[screenshot] docs/evidence/app-T82-crop-selected.png (298339 bytes)
+[PASS][PPG-AN00 API 37] T29 应用内裁剪：真实拖动选择单个矩形，源图选区 (454,756) 356×364 覆盖 2D 宝石主体
+[screenshot] docs/evidence/app-T82-crop-saved.png (341337 bytes)
+[crop] /storage/emulated/0/Android/data/com.scriptlite.app/files/templates/t82-game-source_crop.png exists PNG 356x364 bytes=53211 sha256=2a04bc2fb0bc679d498173c23c66dc7eac0c73905d7f8623fb77bd552457bb54
+[PASS][PPG-AN00 API 37] T29 保存裁剪成功：templates/t82-game-source_crop.png 为有效 PNG，尺寸 356×364 与选区一致；该模板即后续 findImage/waitImage 使用的真实输入
+[screenshot] docs/evidence/app-T82-templates-after-crop.png (263748 bytes)
+[settings] list item ScriptLite: (252, 1524, 805, 1600)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=false
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='com.scriptlite.app/com.scriptlite.a11y.ScriptAccessibilityService' accessibility_enabled='1'
+[settings] bound: Service[label=ScriptLite, feedbackType[FEEDBACK_GENERIC], capabilities=161, eventTypes=[TYPE_WINDOW_STATE_CHANGED, TYPE_WINDOW_CONTENT_CHANGED], notificationTimeout=100, requestA11yBtn=false]}
+[screenshot] docs/evidence/app-T82-settings-enabled.png (145005 bytes)
+[PASS][PPG-AN00 API 37] 经系统无障碍设置页开启 ScriptLite 服务，准备执行 T81 补充确认与 T82 主闭环
+[screenshot] docs/evidence/app-T82-settings-nodes.png (238483 bytes)
+[screenshot] docs/evidence/app-T82-node-metrics.png (348244 bytes)
+[T81-followup] flagIncludeNotImportantViews=true; allTextView nodeCount=107 maxDepthReached=16 matched=16 elapsedMs=1.4 wallMs=2.0; maxNodes=5 -> nodeCount=5 truncated=True elapsedMs=0.5; maxDepth=2 -> nodeCount=5 maxDepthReached=2 truncated=True elapsedMs=0.5
+[PASS][PPG-AN00 API 37] T81 补充确认（真实系统设置页，flagIncludeNotImportantViews 已启用）：默认读取 107 节点/最深 16 层，耗时 1.4ms（墙钟 2.0ms）；maxNodes=5 截断为 5 节点 truncated=true（0.5ms）；maxDepth=2 最深 2 层 truncated=true（0.5ms）；均无异常、无明显卡顿
+[screenshot] docs/evidence/app-T82-game-log.png (344136 bytes)
+[T82] waitImage hit=(455,756) 356x364 score=0.9993 algorithm=NCC threshold=0.9000 polls=3; waitCenter=633 938; findImage hit=(454,756) 356x364 score=1.0000 elapsedMs=68.9; findCenter=632 938; waitImage timeout elapsedMs=452; title1=true T82 2D Game | 得分 10 title2=true T82 2D Game | 得分 20
+[PASS][PPG-AN00 API 37] T82 主闭环（真实 2D 游戏 Canvas + mark.via）：T29 裁剪模板 t82-game-source_crop.png 经 waitImage 命中（(455,756) 356×364 score=0.9993 NCC@0.90），脚本计算中心并 click 后真实得分 0→10；宝石重生后 capture + findImage 再次命中（(454,756) score=1.0000，匹配耗时 68.9ms），中心 click 后得分 10→20
+[PASS][PPG-AN00 API 37] T82 失败路径：模板缺失 findImage/waitImage 抛 TEMPLATE_NOT_FOUND；无匹配 findImage 返回 null；waitImage 超时 452ms 返回 null 且宿主日志 outcome=timeout（timeoutMs=450 pollMs=80）
+[screenshot] docs/evidence/app-T82-stop.png (341170 bytes)
+[T82] stop clicked, wall elapsed=1.74s, host=waitImage outcome=stopped pollCount=5 elapsedMs=1756.8 timeoutMs=8000 pollMs=100 lastError=none
+[PASS][PPG-AN00 API 37] T82 stop 打断：真实点击“停止脚本”后 1.74s 内结束，waitImage 日志 outcome=stopped elapsedMs=1756.8（timeoutMs=8000，远小于超时）且无继续匹配
+[screenshot] docs/evidence/app-T82-home-final.png (434864 bytes)
+[PASS][PPG-AN00 API 37] 清理注入脚本/裁剪模板/Downloads 源图并停止本地 HTTP 服务，恢复无障碍开关（enabled=0, services=null）后：脚本页/模板页恢复空态，设备状态恢复初始
+[PASS][PPG-AN00 API 37] 已安装 APK 版本号为 0.2.0-alpha
+[crash] logcat -b crash 无本应用 FATAL 记录
+RESULT: ALL PASS

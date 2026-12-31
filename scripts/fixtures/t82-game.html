@@ -1,0 +1,118 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>T82 2D Game | 得分 0</title>
+<style>
+html,body{margin:0;padding:0;overflow:hidden;background:#101a33;width:100%;height:100%}
+canvas{display:block;position:absolute;left:0;top:0;width:100vw;height:100vh}
+</style></head>
+<body><canvas id="c"></canvas><script>
+(function(){
+  var score = 0, visible = true, respawnTimer = null;
+  var c = document.getElementById('c');
+  var ctx = c.getContext('2d');
+  var W = 0, H = 0, DPR = 1;
+  function updateTitle(){
+    document.title = 'T82 2D Game | 得分 ' + score;
+  }
+  function drawBackground(){
+    var g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, '#142850'); g.addColorStop(0.5, '#27496d'); g.addColorStop(1, '#0f3b57');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // decorative 2D board tiles (static)
+    for (var r = 0; r < 6; r++) {
+      for (var q = 0; q < 4; q++) {
+        var tx = W * (0.12 + q * 0.25), ty = H * (0.62 + r * 0.11);
+        ctx.fillStyle = ((r + q) % 2 === 0) ? 'rgba(80,160,220,0.18)' : 'rgba(240,200,90,0.14)';
+        ctx.fillRect(tx - 40, ty - 40, 80, 80);
+      }
+    }
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 26px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('宝石点击 · 2D', 24, 44);
+  }
+  function drawTarget(){
+    if (!visible) return;
+    var cx = W * 0.5, cy = H * 0.32, R = Math.min(W, H) * 0.13;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 8;
+    // diamond gem silhouette
+    ctx.beginPath();
+    ctx.moveTo(0, -R);
+    ctx.lineTo(R * 0.86, -R * 0.28);
+    ctx.lineTo(R * 0.58, R * 0.82);
+    ctx.lineTo(-R * 0.58, R * 0.82);
+    ctx.lineTo(-R * 0.86, -R * 0.28);
+    ctx.closePath();
+    var lg = ctx.createLinearGradient(-R, -R, R, R);
+    lg.addColorStop(0, '#ffef7a');
+    lg.addColorStop(0.35, '#ff8a3d');
+    lg.addColorStop(0.7, '#e83f6f');
+    lg.addColorStop(1, '#7b2ff7');
+    ctx.fillStyle = lg; ctx.fill();
+    ctx.restore();
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 6; ctx.globalAlpha = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(0, -R); ctx.lineTo(R * 0.86, -R * 0.28);
+    ctx.lineTo(R * 0.58, R * 0.82); ctx.lineTo(-R * 0.58, R * 0.82);
+    ctx.lineTo(-R * 0.86, -R * 0.28); ctx.closePath(); ctx.stroke();
+    // inner highlight
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.beginPath();
+    ctx.moveTo(-R * 0.12, -R * 0.68);
+    ctx.lineTo(R * 0.44, -R * 0.24);
+    ctx.lineTo(-R * 0.06, -R * 0.10);
+    ctx.closePath(); ctx.fill();
+    // central emblem: solid cyan circle with dark ring
+    ctx.fillStyle = '#0b2239';
+    ctx.beginPath(); ctx.arc(0, R * 0.16, R * 0.33, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#37f0ff';
+    ctx.beginPath(); ctx.arc(0, R * 0.16, R * 0.20, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  function draw(){
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    drawBackground();
+    drawTarget();
+    ctx.fillStyle = '#e9f7ff';
+    ctx.font = 'bold 30px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('SCORE: ' + score, W * 0.5, H * 0.56);
+  }
+  function layout(){
+    DPR = window.devicePixelRatio || 1;
+    W = window.innerWidth; H = window.innerHeight;
+    c.width = Math.round(W * DPR); c.height = Math.round(H * DPR);
+    c.style.width = W + 'px'; c.style.height = H + 'px';
+    draw();
+  }
+  function targetCenter(){
+    return {x: W * 0.5, y: H * 0.32, r: Math.min(W, H) * 0.13};
+  }
+  c.addEventListener('click', function(e){
+    var rect = c.getBoundingClientRect();
+    var px = e.clientX - rect.left, py = e.clientY - rect.top;
+    var t = targetCenter();
+    var dx = px - t.x, dy = py - t.y;
+    // diamond hit test
+    if (visible && Math.abs(dx) <= t.r * 0.86 && Math.abs(dy) <= t.r) {
+      visible = false;
+      score += 10;
+      updateTitle();
+      draw();
+      if (respawnTimer) clearTimeout(respawnTimer);
+      respawnTimer = setTimeout(function(){
+        visible = true;
+        draw();
+      }, 1400);
+    }
+  });
+  window.addEventListener('resize', layout);
+  layout();
+  updateTitle();
+})();
+</script></body></html>
