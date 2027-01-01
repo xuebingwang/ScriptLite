@@ -47,6 +47,9 @@ class MainActivity : Activity() {
             return
         }
 
+        // 首次进入主界面时写入内置示例脚本/模板（不覆盖已有文件）
+        SampleLibrary.seedIfNeeded(this)
+
         contentContainer = FrameLayout(this).apply {
             id = R.id.content_container
             setBackgroundColor(Palette.background)

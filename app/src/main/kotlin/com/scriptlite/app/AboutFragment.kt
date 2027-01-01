@@ -13,7 +13,7 @@ import com.scriptlite.a11y.AccessibilityServiceStatus
 import com.scriptlite.a11y.AccessibilityStatusMonitor
 import com.scriptlite.a11y.ScriptAccessibilityService
 
-/** T03 关于页：版本、权限清单、隐私说明入口。 */
+/** T03 关于页：版本、权限清单、隐私说明与自检/诊断入口。 */
 class AboutFragment : Fragment() {
 
     override fun onCreateView(
@@ -79,6 +79,29 @@ class AboutFragment : Fragment() {
             addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(1, context.dp(10)) })
             addView(context.horizontalButton("查看完整隐私说明", primary = true) {
                 startActivity(Intent(context, PrivacyActivity::class.java))
+            })
+        })
+
+        page.addView(context.card().apply {
+            addView(context.sectionTitle("自检与诊断"))
+            addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(1, context.dp(6)) })
+            addView(
+                context.bodyText(
+                    "开发与验收用的自检及性能页面，普通使用无需进入。",
+                    secondary = true,
+                ),
+            )
+            addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(1, context.dp(10)) })
+            addView(context.horizontalButton("打开阶段 B 完整自检页", primary = false) {
+                startActivity(Intent(context, StageBActivity::class.java))
+            })
+            addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(1, context.dp(8)) })
+            addView(context.horizontalButton("打开产品自检页", primary = false) {
+                startActivity(Intent(context, ProductCheckActivity::class.java))
+            })
+            addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(1, context.dp(8)) })
+            addView(context.horizontalButton("打开性能与区域约束页", primary = false) {
+                startActivity(Intent(context, T27Activity::class.java))
             })
         })
 
