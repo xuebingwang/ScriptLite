@@ -1,51 +1,45 @@
 == :app T84 最终验收（版本 0.4.0 / 25 项公开 API / T52 桥接补齐 / 回归收口）==
 device: PPG-AN00 API 37
 wm size: Physical size: 1264x2800
-apk: app/build/outputs/apk/debug/app-debug.apk bytes=10024641 sha256=46aa847d78d879c6c52b808b5c9c410e7e639149a4436e6dc111ad2e4c455387
-[state] 初始悬浮窗权限=allow 无障碍enabled=1 services=com.scriptlite.app/com.scriptlite.a11y.ScriptAccessibilityService
+apk: app/build/outputs/apk/debug/app-debug.apk bytes=9271106 sha256=d343a156a6220cc9545722dd2f6b54544063c8db9a8b62458a8747e82aa49848
+[state] 初始悬浮窗权限=allow 无障碍enabled=0 services=null
 [PASS][PPG-AN00 API 37] Manifest/源码核对通过：versionName=0.4.0（versionCode=2）、仅 SYSTEM_ALERT_WINDOW、无 INTERNET、内部 Activity exported=false；25 项公开 API 与 T52 选择器/节点/命中对象 .click()/全局 stop() 及 __sl_stop 白名单同步；findImageJson 0.4.x 兼容窗口；无 T84 自检页/OpenCV/新依赖
-[settings] 检测到服务已开启，先经系统设置页关闭
-[settings] list item ScriptLite: (252, 1503, 805, 1579)
-[settings] detail switch bounds=(977, 373, 1152, 541) checked=true
-[settings] confirm: 确定 (653, 2520, 1138, 2674)
-[settings] enabled_accessibility_services='' accessibility_enabled='0'
-[settings] bound: }
 [install] adb install -r app/build/outputs/apk/debug/app-debug.apk
 Performing Streamed Install
 Success
-[screenshot] docs/evidence/app-T84-privacy.png (445307 bytes)
+[screenshot] docs/evidence/app-T84-privacy.png (446900 bytes)
 [PASS][PPG-AN00 API 37] 首次启动隐私门禁：显示隐私说明与权限清单，未同意前不进入主界面
-[screenshot] docs/evidence/app-T84-home.png (387680 bytes)
+[screenshot] docs/evidence/app-T84-home.png (389028 bytes)
 [PASS][PPG-AN00 API 37] 同意隐私说明后进入主界面：底部四页导航保留
-[screenshot] docs/evidence/app-T84-a11y-off.png (363224 bytes)
+[screenshot] docs/evidence/app-T84-a11y-off.png (368289 bytes)
 [PASS][PPG-AN00 API 37] 无障碍未开启：text/id/desc/className 选择器与 .exists()/.waitExist()/.click()/.setText()、findNodes/exists/waitExist/findColor 全部明确返回 NOT_CONNECTED，脚本正常收尾
-[settings] list item ScriptLite: (252, 1519, 805, 1595)
+[settings] list item ScriptLite: (252, 1503, 805, 1579)
 [settings] detail switch bounds=(977, 373, 1152, 541) checked=false
 [settings] confirm: 确定 (653, 2520, 1138, 2674)
 [settings] enabled_accessibility_services='com.scriptlite.app/com.scriptlite.a11y.ScriptAccessibilityService' accessibility_enabled='1'
 [settings] bound: Service[label=ScriptLite, feedbackType[FEEDBACK_GENERIC], capabilities=161, eventTypes=[TYPE_WINDOW_STATE_CHANGED, TYPE_WINDOW_CONTENT_CHANGED], notificationTimeout=100, requestA11yBtn=false]}
-[screenshot] docs/evidence/app-T84-settings-enabled.png (141304 bytes)
+[screenshot] docs/evidence/app-T84-settings-enabled.png (142396 bytes)
 [PASS][PPG-AN00 API 37] 经系统无障碍设置页开启 ScriptLite 服务
-[screenshot] docs/evidence/app-T84-selectors.png (312532 bytes)
+[screenshot] docs/evidence/app-T84-selectors.png (307108 bytes)
 [PASS][PPG-AN00 API 37] T52 选择器与节点（真实脚本详情页）：text/id/desc/className 全局选择器与链式组合、exists/waitExist 命中与超时、选择器对象传入 findNodes/exists/waitExist、节点 .exists()/.waitExist()、未命中 .click()/.setText() 抛 NODE_NOT_FOUND、不可编辑节点抛 NODE_NOT_EDITABLE（超时耗时 302ms）
 [fixture] 清空日志按钮 bounds=(70, 1955, 1194, 2110) template=1092x123 crop_sha256=3023a14f1f273ee2252194b8d99cea2681a180fc96b79dfe933fd9145da7b21b color=#FFFFFF/#FFFFFF region={'x': 80, 'y': 1965, 'width': 1104, 'height': 135}
-[match-click] findImage match=86,1971,1092,123,0.9999992251396179 click=true CLICK 15
-[screenshot] docs/evidence/app-T84-match-click.png (271765 bytes)
-[match-click] waitImage match=86,1971,1092,123,0.9999992251396179 click=true CLICK 12
-[match-click] findColor match=86,1965,,,1 click=true CLICK 3
-[match-click] waitColor match=86,1965,,,1 click=true CLICK 9
-[match-click] findMultiColor match=86,1965,,,1 click=true CLICK 14
-[match-click] waitMultiColor match=86,1965,,,1 click=true CLICK 21
+[match-click] findImage match=86,1971,1092,123,0.9999992251396179 click=true CLICK 5
+[screenshot] docs/evidence/app-T84-match-click.png (270673 bytes)
+[match-click] waitImage match=86,1971,1092,123,0.9999992251396179 click=true CLICK 13
+[match-click] findColor match=86,1965,,,1 click=true CLICK 5
+[match-click] waitColor match=86,1965,,,1 click=true CLICK 29
+[match-click] findMultiColor match=86,1965,,,1 click=true CLICK 6
+[match-click] waitMultiColor match=86,1965,,,1 click=true CLICK 38
 [PASS][PPG-AN00 API 37] 图色命中结果 .click()（真实详情页“清空日志”按钮）：findImage/waitImage/findColor/waitColor/findMultiColor/waitMultiColor 六类命中对象均提供 .click()，逐项返回 click 成功手势结果，点击后日志面板被真实清空并继续输出 after=1（证明点击落在按钮中心/命中点）
-[screenshot] docs/evidence/app-T84-settings-nodes.png (345747 bytes)
-[PASS][PPG-AN00 API 37] T52 跨应用节点（系统设置）：id('...search_view').click() 打开搜索、节点 .setText('蓝牙') 与选择器 .setText('WLAN') 触发搜索结果、text('蓝牙').waitExist() 命中、desc('向上导航').waitExist().click() 返回设置根页并再次命中 search_view；旧 ScriptLite 节点真实切换窗口后 isStale=true/exists=false/waitExist 超时 254ms 返回 null/click/refresh 抛 NODE_STALE
-[screenshot] docs/evidence/app-T84-stop.png (361005 bytes)
+[screenshot] docs/evidence/app-T84-settings-nodes.png (349117 bytes)
+[PASS][PPG-AN00 API 37] T52 跨应用节点（系统设置）：id('...search_view').click() 打开搜索、节点 .setText('蓝牙') 与选择器 .setText('WLAN') 触发搜索结果、text('蓝牙').waitExist() 命中、desc('向上导航').waitExist().click() 返回设置根页并再次命中 search_view；旧 ScriptLite 节点真实切换窗口后 isStale=true/exists=false/waitExist 超时 252ms 返回 null/click/refresh 抛 NODE_STALE
+[screenshot] docs/evidence/app-T84-stop.png (361044 bytes)
 [PASS][PPG-AN00 API 37] 全局 stop()：脚本内调用 stop() 立即以 ScriptStoppedException 结束，日志含 stopStart=1 与 stop outcome=requested，stop() 之后的 stopReturn/stopAfter 均未执行，宿主不崩溃
 [PASS][PPG-AN00 API 37] 全局 stop 后重跑：stop 状态已重置，sleep(200) 正常到点返回 outcome=done，无残留 stopped
-[screenshot] docs/evidence/app-T84-resolution-hint.png (243097 bytes)
+[screenshot] docs/evidence/app-T84-resolution-hint.png (243436 bytes)
 [PASS][PPG-AN00 API 37] 模板分辨率提示（T00 验收标准 10）：模板详情页展示模板尺寸 1092 × 123 与当前设备屏幕 1264 × 2800，明确提示同分辨率约束及“跨分辨率模板不保证命中，请在本机重新裁剪或导入同分辨率 PNG”
-[screenshot] docs/evidence/app-T84-home-final.png (392821 bytes)
-[PASS][PPG-AN00 API 37] 清理脚本/模板/临时文件并恢复悬浮窗权限(allow)与无障碍初始状态（enabled=1, services=com.scriptlite.app/com.scriptlite.a11y.ScriptAccessibilityService）：脚本页/模板页恢复空态、无悬浮窗残留
+[screenshot] docs/evidence/app-T84-home-final.png (433003 bytes)
+[PASS][PPG-AN00 API 37] 清理脚本/模板/临时文件并恢复悬浮窗权限(allow)与无障碍初始状态（enabled=0, services=null）：脚本页/模板页恢复空态、无悬浮窗残留
 [PASS][PPG-AN00 API 37] 已安装 APK 版本号为 0.4.0
 [crash] logcat -b crash 无本应用 FATAL 记录
 RESULT: ALL PASS

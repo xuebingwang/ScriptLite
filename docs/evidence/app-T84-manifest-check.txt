@@ -1,6 +1,6 @@
 == ScriptLite :app T84 Manifest / T52 桥接补齐 / 版本 0.4.0 核对 ==
 device: PPG-AN00 API 37
-apk: app/build/outputs/apk/debug/app-debug.apk bytes=10024641 sha256=46aa847d78d879c6c52b808b5c9c410e7e639149a4436e6dc111ad2e4c455387
+apk: app/build/outputs/apk/debug/app-debug.apk bytes=9271106 sha256=d343a156a6220cc9545722dd2f6b54544063c8db9a8b62458a8747e82aa49848
 
 PASS: versionName == 0.4.0 -> 0.4.0
 PASS: versionCode == 2 -> 2

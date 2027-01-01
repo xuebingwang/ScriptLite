@@ -1,11 +1,18 @@
 # T84 验收回归清单（MVP 0.4.0）
 
 > 日期：2027-01-01　版本：`0.4.0`（`versionCode = 2`）　设备：HONOR PPG-AN00 / Android 17 API 37（1264×2800）
-> 最终 APK：`app/build/outputs/apk/debug/app-debug.apk`，10,024,641 字节，sha256 `46aa847d78d879c6c52b808b5c9c410e7e639149a4436e6dc111ad2e4c455387`
+> 最终 APK：`app/build/outputs/apk/debug/app-debug.apk`，9,271,106 字节，sha256 `d343a156a6220cc9545722dd2f6b54544063c8db9a8b62458a8747e82aa49848`
 > 最终真机验收：`docs/evidence/app-T84-真机验收.txt`（`RESULT: ALL PASS`）；Manifest/源码核对：`docs/evidence/app-T84-manifest-check.txt`；JVM 全量单测：`./gradlew test` 57/57 PASS（`core-image` 38 + `core-a11y` 19，含 T83 新增 `ScreenshotCapabilityTest` 2 项）。
 > 使用说明：`docs/ScriptLite使用说明.md`。
 
 说明：表中“证据”均为仓库内路径；历史证据中记录的旧版本 `0.2.0-alpha`/旧 API 数量为当时事实，回归结论以本表列出的实际断言内容为准；T84 当前版本证据统一为 `0.4.0`。
+
+## 0. 最终 APK 体积复核（清理重建）
+
+- 最终 APK：`app/build/outputs/apk/debug/app-debug.apk`，**9,271,106 字节**，sha256 `d343a156a6220cc9545722dd2f6b54544063c8db9a8b62458a8747e82aa49848`，`versionName=0.4.0`/`versionCode=2`，仅 `SYSTEM_ALERT_WINDOW`、无 `INTERNET`。
+- 构建命令：`JAVA_HOME=/home/laoban/Downloads/jdk21 ./gradlew clean :app:assembleDebug --no-build-cache --console=plain`（`BUILD SUCCESSFUL`）；`apksigner verify` v2 验签通过。
+- 体积变化核对：T83/T84 此前未清理的增量打包 APK 曾增长到 9,559,717 / 10,024,641 字节；最终 clean 产物为 9,271,106 字节，较 10,024,641 减少 **753,535 字节**。ZIP 逐条比对确认清理前后条目集合、CRC、压缩/解压大小与条目内容完全一致（共 33 个条目）；差异来自旧 APK 中 `classes6.dex` 与 `lib/arm64-v8a/libquickjs.so` 之间的 751,702 字节空洞（12 个空文件名/0 长度 local header + 填充，`classes7.dex` 被增量打包移动到末尾后原位置未回收）及少量页对齐差异。属于**增量打包产物异常膨胀**，不是资源、依赖、构建配置或代码体积增长；clean 重建已消除。
+- 最终 T84 真机验收已在上述 clean APK 上复跑：`docs/evidence/app-T84-真机验收.txt`、`docs/evidence/app-T84-manifest-check.txt` 均记录该 APK 的 `bytes=9271106` 与 sha256；结果 `RESULT: ALL PASS`。
 
 ## 1. T00 §8 MVP 验收标准（10 条）
 
