@@ -11,8 +11,8 @@ android {
         applicationId = "com.scriptlite.app"
         minSdk = 29
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.2.0-alpha"
+        versionCode = 2
+        versionName = "0.4.0"
     }
 
     compileOptions {

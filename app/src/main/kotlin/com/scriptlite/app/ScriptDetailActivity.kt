@@ -32,9 +32,11 @@ import java.util.concurrent.atomic.AtomicBoolean
  * 执行复用 `core-script` 的 [QuickJsScriptEngine]（suspend API + 后台求值），
  * 宿主能力由 [ScriptHost] 注入（`log` / `isConnected` / `capture` / `findImage` /
  * `findImageJson` / `findColor` / `findMultiColor` / `waitColor` / `waitMultiColor` /
- * `waitImage` / `findNodes` / `exists` / `waitExist` / `click` / `swipe` / `longPress` /
- * `sleep`），节点句柄提供 `.refresh()`/`.isStale()`/`.click()`/`.setText()`，
- * 从而把脚本执行、模板匹配、多点找色、等待/延时与无障碍能力串成可用调用链（M3/T24/T26/T31/T32/T42）。
+ * `waitImage` / `findNodes` / `text` / `id` / `desc` / `className` / `exists` / `waitExist` /
+ * `click` / `swipe` / `longPress` / `sleep` / `stop`），选择器与节点句柄提供
+ * `.text()/.id()/.desc()/.className()/.exists()/.waitExist()/.click()/.setText()`，
+ * 图色命中结果提供 `.click()`，从而把脚本执行、模板匹配、多点找色、等待/延时、
+ * 停止与无障碍能力串成可用调用链（M3/T24/T26/T31/T32/T42/T52）。
  */
 class ScriptDetailActivity : Activity() {
 

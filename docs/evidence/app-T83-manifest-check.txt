@@ -1,0 +1,30 @@
+== ScriptLite :app T83 Manifest / 异常·中断·权限·无网络核对 ==
+device: PPG-AN00 API 37
+apk: app/build/outputs/apk/debug/app-debug.apk bytes=9559717 sha256=3ea0bfeda2b9bd33c618be08c878a4cbb1558a4a33ebe57684dee3eee54020a3
+
+PASS: versionName == 0.2.0-alpha -> 0.2.0-alpha
+PASS: application-label == ScriptLite -> application-label:'ScriptLite'
+PASS: 仅 SYSTEM_ALERT_WINDOW -> ["uses-permission: name='android.permission.SYSTEM_ALERT_WINDOW'"]
+PASS: badging 无 INTERNET -> ["uses-permission: name='android.permission.SYSTEM_ALERT_WINDOW'"]
+PASS: merged manifest 无 INTERNET 权限
+PASS: 全部内部 Activity exported=false 且未新增 T83 自检页
+PASS: 源码无网络能力（无 java.net/OkHttp/INTERNET 声明，隐私页明确说明未声明 INTERNET）
+PASS: core-script 沙箱：sealSandbox + 白名单 + 网络/文件危险全局拦截
+PASS: 详情页执行前封装沙箱（bind + sealSandbox + apiWhitelist）
+PASS: 异常/错误码齐全（TEMPLATE_NOT_FOUND/INVALID_ARGUMENT/NODE_STALE/NOT_CONNECTED）且不新增 NODE_NOT_CONNECTED
+PASS: 无障碍未开启错误路径覆盖全部核心 API（host 内 NOT_CONNECTED 提示）
+PASS: OOM 分类为 ScriptEvaluationException（8MiB 默认上限）
+PASS: ScreenshotCapability：API 30 边界 + 内部 API 级重载（纯 JVM 单测） -> core-a11y/src/test/kotlin/com/scriptlite/a11y/ScreenshotCapabilityTest.kt
+PASS: 公开 API 白名单保持 20 项不变 -> ['log', 'isConnected', 'screenSize', 'capture', 'findImage', 'findImageJson', 'findColor', 'findMultiColor', 'waitColor', 'waitMultiColor', 'waitImage', 'findNodes', 'refreshNode', 'isNodeStale', 'exists', 'waitExist', 'click', 'swipe', 'longPress', 'sleep']
+PASS: 无 OpenCV / 新依赖（quickjs 仍为 1.1.4）
+PASS: app 复用既有 core 模块（未新增模块依赖）
+PASS: API<30 历史真机证据保留（docs/evidence/app-T70-screenshot-api29-*.png） -> 4/4
+PASS: ScriptDetailActivity exported=false
+
+API<30 截图降级说明：当前在线真机为 HONOR PPG-AN00 / Android 17 API 37，无 Android 10/API 29 真机在线；
+已通过 :core-a11y 新增纯 JVM 单测 ScreenshotCapabilityTest（API 29 unsupported / API 30 supported /
+提示包含“需 Android 11+”与“当前系统 API 29”）+ 源码核对 + 历史 API 29 真机截图
+docs/evidence/app-T70-screenshot-api29-{productcheck,script,stageb,t27}.png 验证降级提示与入口拦截；
+未改动公开 API/统一提示文案/默认参数/坐标语义。
+错误码映射说明：需求文本中的 NODE_NOT_CONNECTED 对应既有 NOT_CONNECTED（无障碍服务未连接），
+保持既有错误码不变，不新增 NODE_NOT_CONNECTED。

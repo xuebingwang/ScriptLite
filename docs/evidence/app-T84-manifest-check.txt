@@ -1,0 +1,34 @@
+== ScriptLite :app T84 Manifest / T52 桥接补齐 / 版本 0.4.0 核对 ==
+device: PPG-AN00 API 37
+apk: app/build/outputs/apk/debug/app-debug.apk bytes=10024641 sha256=46aa847d78d879c6c52b808b5c9c410e7e639149a4436e6dc111ad2e4c455387
+
+PASS: versionName == 0.4.0 -> 0.4.0
+PASS: versionCode == 2 -> 2
+PASS: app/build.gradle.kts 版本同步为 0.4.0 / versionCode 2
+PASS: application-label == ScriptLite -> application-label:'ScriptLite'
+PASS: 仅 SYSTEM_ALERT_WINDOW -> ["uses-permission: name='android.permission.SYSTEM_ALERT_WINDOW'"]
+PASS: badging 无 INTERNET -> ["uses-permission: name='android.permission.SYSTEM_ALERT_WINDOW'"]
+PASS: merged manifest 无 INTERNET 权限
+PASS: 全部内部 Activity exported=false 且未新增 T84 自检页
+PASS: 源码无网络能力（无 java.net/OkHttp/INTERNET 声明，隐私页明确说明未声明 INTERNET）
+PASS: core-script 沙箱：sealSandbox + 白名单 + 网络/文件危险全局拦截
+PASS: 详情页执行前封装沙箱（bind + sealSandbox + apiWhitelist）
+PASS: 公开 API 白名单为 25 项（新增 text/id/desc/className/stop） -> ['log', 'isConnected', 'screenSize', 'capture', 'findImage', 'findImageJson', 'findColor', 'findMultiColor', 'waitColor', 'waitMultiColor', 'waitImage', 'findNodes', 'refreshNode', 'isNodeStale', 'text', 'id', 'desc', 'className', 'exists', 'waitExist', 'click', 'swipe', 'longPress', 'sleep', 'stop']
+PASS: T52 选择器全局与链式 API 已进入 PRELUDE（text/id/desc/className + .text/.id/.desc/.className）
+PASS: T52 节点 .exists()/.waitExist() 与图色命中 .click() 已实现
+PASS: T52 全局 stop() 绑定与 __sl_stop 内部白名单同步
+PASS: findImageJson 保留为 0.4.x 兼容别名（文档注释标注下一主版本移除）
+PASS: 异常/错误码齐全（TEMPLATE_NOT_FOUND/INVALID_ARGUMENT/NODE_STALE/NOT_CONNECTED/NODE_NOT_FOUND/NODE_NOT_EDITABLE）
+PASS: T00 验收标准 10：模板详情展示模板尺寸/设备屏幕并提示同分辨率约束与不保证匹配
+PASS: ScreenshotCapability：API 30 边界 + 内部 API 级重载（纯 JVM 单测） -> core-a11y/src/test/kotlin/com/scriptlite/a11y/ScreenshotCapabilityTest.kt
+PASS: 无 OpenCV / 新依赖（quickjs 仍为 1.1.4）
+PASS: app 复用既有 core 模块（未新增模块依赖）
+PASS: API<30 历史真机证据保留（docs/evidence/app-T70-screenshot-api29-*.png） -> 4/4
+PASS: ScriptDetailActivity exported=false
+
+API<30 截图降级说明：当前在线真机为 HONOR PPG-AN00 / Android 17 API 37，无 Android 10/API 29 真机在线；
+已通过 :core-a11y 纯 JVM 单测 ScreenshotCapabilityTest（API 29 unsupported / API 30 supported /
+提示包含“需 Android 11+”与“当前系统 API 29”）+ 源码核对 + 历史 API 29 真机截图
+docs/evidence/app-T70-screenshot-api29-{productcheck,script,stageb,t27}.png 验证降级提示与入口拦截。
+findImageJson 兼容窗口：0.4.x 保留兼容别名（返回 JSON 字符串），下一主版本移除；新脚本应使用 findImage 对象。
+错误码映射说明：需求文本中的 NODE_NOT_CONNECTED 对应既有 NOT_CONNECTED（无障碍服务未连接）。

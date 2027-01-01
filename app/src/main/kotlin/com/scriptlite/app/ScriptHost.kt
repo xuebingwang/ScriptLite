@@ -60,8 +60,9 @@ import kotlin.coroutines.suspendCoroutine
  *
  * 设计约束（见 `docs/T52-findImage-JS对象返回-接口设计.md`）：
  * - 绑定实现放在 `:app`，**不下沉到 `core-script`**；`QuickJsScriptEngine.defineFunction` 签名不变；
- * - `findImage` 返回**标准 JS 对象**（稳定字段 `x/y/width/height/score` + 扩展字段 stats），
- *   `findImageJson` 保留为兼容别名（返回 JSON 字符串），T52 收口后移除；
+ * - `findImage` 返回**标准 JS 对象**（稳定字段 `x/y/width/height/score` + 扩展字段 stats，
+ *   命中对象提供 `.click()`）；`findImageJson` 保留为兼容别名（返回 JSON 字符串），
+ *   在 0.4.x 兼容窗口内保留，下一主版本移除；
  * - 模板标识**统一为 `templates/` 下含扩展名的文件名**（脚本侧唯一写法，不搞两种写法），只在本地
  *   `templates/` 根目录解析；
  * - `findMultiColor(firstColor, offsets, region, options)`（T24）返回基准点对象或 `null`，
@@ -137,12 +138,28 @@ class ScriptHost(
                 __sl.swipe = __sl_swipe;
                 __sl.longPress = __sl_longPress;
                 __sl.sleep = __sl_sleep;
+                __sl.stop = __sl_stop;
 
                 function __slDecode(raw) {
                     if (raw === null || raw === undefined) { return null; }
                     var obj = JSON.parse(raw);
                     if (obj && obj.__err) { throw new Error(obj.__err); }
                     return obj;
+                }
+                function __slWrapMatch(result) {
+                    if (result === null || result === undefined || typeof result !== "object") { return result; }
+                    if (typeof result.x === "number" && typeof result.y === "number") {
+                        result.click = function() {
+                            var cx = result.x;
+                            var cy = result.y;
+                            if (typeof result.width === "number" && typeof result.height === "number") {
+                                cx = result.x + result.width / 2;
+                                cy = result.y + result.height / 2;
+                            }
+                            return globalThis.click(cx, cy);
+                        };
+                    }
+                    return result;
                 }
                 function __slWrapNode(node) {
                     if (node === null || node === undefined || typeof node !== "object") { return node; }
@@ -151,6 +168,47 @@ class ScriptHost(
                             return __slWrapNode(__slDecode(__sl.resolveNode(node.handleId)));
                         };
                         node.isStale = function() { return __sl.isNodeStale(node.handleId); };
+                        node.exists = function() {
+                            var stale = __sl.isNodeStale(node.handleId);
+                            return stale === false;
+                        };
+                        node.waitExist = function(timeoutMs, pollMs) {
+                            var timeout = (timeoutMs === undefined || timeoutMs === null) ? 5000 : timeoutMs;
+                            var poll = (pollMs === undefined || pollMs === null) ? 200 : pollMs;
+                            if (typeof timeout !== "number" || !isFinite(timeout) || timeout < 0 ||
+                                Math.floor(timeout) !== timeout) {
+                                throw new Error("INVALID_ARGUMENT: timeoutMs 需要有限整数");
+                            }
+                            if (typeof poll !== "number" || !isFinite(poll) || poll <= 0 ||
+                                Math.floor(poll) !== poll) {
+                                throw new Error("INVALID_ARGUMENT: pollMs 需要正整数");
+                            }
+                            var start = Date.now();
+                            while (true) {
+                                var stale = __sl.isNodeStale(node.handleId);
+                                if (stale === null || stale === undefined) { return null; }
+                                if (stale === false) {
+                                    var raw = __sl.resolveNode(node.handleId);
+                                    if (raw === null || raw === undefined) { return null; }
+                                    try {
+                                        return __slWrapNode(__slDecode(raw));
+                                    } catch (e) {
+                                        if (String(e && e.message ? e.message : e).indexOf("NODE_STALE:") !== 0) {
+                                            throw e;
+                                        }
+                                    }
+                                }
+                                var elapsed = Date.now() - start;
+                                if (elapsed >= timeout) { return null; }
+                                var slice = Math.min(poll, timeout - elapsed);
+                                if (slice <= 0) { return null; }
+                                var sleepRaw = __sl.sleep(slice);
+                                if (sleepRaw !== null && sleepRaw !== undefined) {
+                                    var sleepResult = JSON.parse(sleepRaw);
+                                    if (sleepResult && sleepResult.outcome === "stopped") { return null; }
+                                }
+                            }
+                        };
                         node.click = function() {
                             return __slDecode(__sl.nodeClick(node.handleId));
                         };
@@ -172,27 +230,81 @@ class ScriptHost(
                 function __slHandleId(handle) {
                     return (handle && typeof handle === "object") ? handle.handleId : handle;
                 }
+                function __slSelectorFields(selector) {
+                    if (selector && typeof selector === "object" && selector.__slSelectorFields) {
+                        return selector.__slSelectorFields;
+                    }
+                    return selector;
+                }
+                function __slCopyFields(fields) {
+                    var out = {};
+                    for (var k in fields) {
+                        if (Object.prototype.hasOwnProperty.call(fields, k)) { out[k] = fields[k]; }
+                    }
+                    return out;
+                }
+                function __slSelector(fields) {
+                    var sel = {};
+                    sel.__slSelectorFields = fields;
+                    sel.text = function(value) {
+                        var next = __slCopyFields(fields); next.text = value; return __slSelector(next);
+                    };
+                    sel.id = function(value) {
+                        var next = __slCopyFields(fields); next.viewId = value; return __slSelector(next);
+                    };
+                    sel.desc = function(value) {
+                        var next = __slCopyFields(fields); next.desc = value; return __slSelector(next);
+                    };
+                    sel.className = function(value) {
+                        var next = __slCopyFields(fields); next.className = value; return __slSelector(next);
+                    };
+                    sel.exists = function() { return globalThis.exists(fields); };
+                    sel.waitExist = function(timeoutMs, pollMs) {
+                        if (arguments.length === 0) { return globalThis.waitExist(fields); }
+                        if (arguments.length === 1) { return globalThis.waitExist(fields, timeoutMs); }
+                        return globalThis.waitExist(fields, timeoutMs, pollMs);
+                    };
+                    sel.click = function() {
+                        var found = __slDecodeNodes(__sl.findNodes(fields));
+                        if (!found || !found.nodes || found.nodes.length === 0) {
+                            throw new Error("NODE_NOT_FOUND: 未找到匹配节点");
+                        }
+                        return found.nodes[0].click();
+                    };
+                    sel.setText = function(text) {
+                        var found = __slDecodeNodes(__sl.findNodes(fields));
+                        if (!found || !found.nodes || found.nodes.length === 0) {
+                            throw new Error("NODE_NOT_FOUND: 未找到匹配节点");
+                        }
+                        return found.nodes[0].setText(text);
+                    };
+                    return sel;
+                }
 
                 globalThis.log = function() { return __sl.log.apply(null, arguments); };
                 globalThis.isConnected = function() { return __sl.isConnected(); };
                 globalThis.screenSize = function() { return __slDecode(__sl.screenSize()); };
                 globalThis.capture = function() { return __slDecode(__sl.capture()); };
-                globalThis.findImage = function(templateName, region, options) { return __slDecode(__sl.findImage(templateName, region, options)); };
-                globalThis.findColor = function(color, region, options) { return __slDecode(__sl.findColor(color, region, options)); };
-                globalThis.findMultiColor = function(firstColor, offsets, region, options) { return __slDecode(__sl.findMultiColor(firstColor, offsets, region, options)); };
-                globalThis.waitColor = function(color, region, options) { return __slDecode(__sl.waitColor(color, region, options)); };
-                globalThis.waitMultiColor = function(firstColor, offsets, region, options) { return __slDecode(__sl.waitMultiColor(firstColor, offsets, region, options)); };
-                globalThis.waitImage = function(templateName, region, options) { return __slDecode(__sl.waitImage(templateName, region, options)); };
-                globalThis.findNodes = function(selector) { return __slDecodeNodes(__sl.findNodes(selector)); };
+                globalThis.findImage = function(templateName, region, options) { return __slWrapMatch(__slDecode(__sl.findImage(templateName, region, options))); };
+                globalThis.findColor = function(color, region, options) { return __slWrapMatch(__slDecode(__sl.findColor(color, region, options))); };
+                globalThis.findMultiColor = function(firstColor, offsets, region, options) { return __slWrapMatch(__slDecode(__sl.findMultiColor(firstColor, offsets, region, options))); };
+                globalThis.waitColor = function(color, region, options) { return __slWrapMatch(__slDecode(__sl.waitColor(color, region, options))); };
+                globalThis.waitMultiColor = function(firstColor, offsets, region, options) { return __slWrapMatch(__slDecode(__sl.waitMultiColor(firstColor, offsets, region, options))); };
+                globalThis.waitImage = function(templateName, region, options) { return __slWrapMatch(__slDecode(__sl.waitImage(templateName, region, options))); };
+                globalThis.findNodes = function(selector) { return __slDecodeNodes(__sl.findNodes(__slSelectorFields(selector))); };
                 globalThis.refreshNode = function(handle) { return __slWrapNode(__slDecode(__sl.resolveNode(__slHandleId(handle)))); };
                 globalThis.isNodeStale = function(handle) { return __sl.isNodeStale(__slHandleId(handle)); };
+                globalThis.text = function(value) { return __slSelector({ text: value }); };
+                globalThis.id = function(value) { return __slSelector({ viewId: value }); };
+                globalThis.desc = function(value) { return __slSelector({ desc: value }); };
+                globalThis.className = function(value) { return __slSelector({ className: value }); };
                 globalThis.exists = function(selector) {
-                    var result = __slDecode(__sl.exists(selector));
+                    var result = __slDecode(__sl.exists(__slSelectorFields(selector)));
                     if (result === null || result === undefined) { return null; }
                     return !!result.exists;
                 };
                 globalThis.waitExist = function(selector, timeoutMs, pollMs) {
-                    var raw = __sl.waitExist(selector, timeoutMs, pollMs);
+                    var raw = __sl.waitExist(__slSelectorFields(selector), timeoutMs, pollMs);
                     if (raw === null || raw === undefined) { return null; }
                     return __slWrapNode(__slDecode(raw));
                 };
@@ -207,6 +319,7 @@ class ScriptHost(
                 globalThis.swipe = function(x1, y1, x2, y2, durationMs) { return __slDecode(__sl.swipe(x1, y1, x2, y2, durationMs)); };
                 globalThis.longPress = function(x, y, durationMs) { return __slDecode(__sl.longPress(x, y, durationMs)); };
                 globalThis.sleep = function(ms) { __slDecode(__sl.sleep(ms)); };
+                globalThis.stop = function() { __sl.stop(); };
             })();
         """.trimIndent()
 
@@ -217,8 +330,9 @@ class ScriptHost(
                 "findImage", "findImageJson", "findColor", "findMultiColor",
                 "waitColor", "waitMultiColor", "waitImage",
                 "findNodes", "refreshNode", "isNodeStale",
+                "text", "id", "desc", "className",
                 "exists", "waitExist",
-                "click", "swipe", "longPress", "sleep",
+                "click", "swipe", "longPress", "sleep", "stop",
             ),
             internalBindings = linkedSetOf(
                 "__sl_log", "__sl_isConnected", "__sl_screenSize", "__sl_capture",
@@ -226,7 +340,7 @@ class ScriptHost(
                 "__sl_waitColor", "__sl_waitMultiColor", "__sl_waitImage",
                 "__sl_findNodes", "__sl_resolveNode", "__sl_isNodeStale",
                 "__sl_exists", "__sl_waitExist", "__sl_nodeClick", "__sl_nodeSetText",
-                "__sl_click", "__sl_swipe", "__sl_longPress", "__sl_sleep",
+                "__sl_click", "__sl_swipe", "__sl_longPress", "__sl_sleep", "__sl_stop",
             ),
         )
     }
@@ -311,7 +425,7 @@ class ScriptHost(
 
         engine.defineFunction("__sl_findImage") { args -> encode(findImage(args, "findImage")) }
 
-        // T52 兼容别名：与 findImage 同一实现，但保留 JSON 字符串形态（T52 收口后移除）。
+        // T52 兼容别名：与 findImage 同一实现，但保留 JSON 字符串形态（0.4.x 兼容窗口内保留，下一主版本移除）。
         engine.defineFunction("__sl_findImageJson") { args -> encode(findImage(args, "findImageJson")) }
 
         engine.defineFunction("__sl_findColor") { args ->
@@ -411,6 +525,13 @@ class ScriptHost(
         engine.defineFunction("__sl_nodeSetText") { args -> encode(nodeSetText(args.getOrNull(0), args.getOrNull(1))) }
 
         engine.defineFunction("__sl_sleep") { args -> encode(sleep(args.getOrNull(0))) }
+
+        // T52 全局 stop()：脚本主动停止当前执行，复用引擎停止链路（stop 标志 + interruptEvaluation）。
+        engine.defineFunction("__sl_stop") {
+            emitLog(ScriptLogLevel.INFO, "stop outcome=requested")
+            runCatching { engine.stop() }
+            null
+        }
     }
 
     // ------------------------------------------------------------------

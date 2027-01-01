@@ -1,0 +1,52 @@
+== :app T83 真机验收（异常 / 中断 / 权限 / 无网络与沙箱 / API<30 说明）==
+device: PPG-AN00 API 37
+wm size: Physical size: 1264x2800
+apk: app/build/outputs/apk/debug/app-debug.apk bytes=9559717 sha256=3ea0bfeda2b9bd33c618be08c878a4cbb1558a4a33ebe57684dee3eee54020a3
+[state] 初始悬浮窗权限=allow 无障碍enabled=0 services=null
+[PASS][PPG-AN00 API 37] Manifest/源码核对通过：versionName=0.2.0-alpha、仅 SYSTEM_ALERT_WINDOW、无 INTERNET、内部 Activity exported=false；20 项公开 API 不变、沙箱 sealSandbox/网络与文件全局拦截、错误码齐全（NODE_NOT_CONNECTED 映射既有 NOT_CONNECTED）；API<30 降级由 JVM 单测（API 29/30 边界与“需 Android 11+/当前系统 API 29”提示）+ 源码 + 历史 API 29 截图验证（当前设备 API 37，无 Android 10/API 29 真机在线）；无 T83 自检页/OpenCV/新依赖
+[install] adb install -r app/build/outputs/apk/debug/app-debug.apk
+Performing Streamed Install
+Success
+[PASS][PPG-AN00 API 37] 首次启动隐私门禁通过，底部四页导航保留
+[screenshot] docs/evidence/app-T83-a11y-off.png (358118 bytes)
+[PASS][PPG-AN00 API 37] 无障碍未开启运行脚本：isConnected=false、screenSize=null，capture/findImage/findColor/findMultiColor/waitColor/waitMultiColor/waitImage/findNodes/exists/waitExist 全部明确返回 NOT_CONNECTED，click 返回 ok=false + NOT_CONNECTED；状态提示“截图帧不可用（NOT_CONNECTED…）”，脚本正常完成且宿主不崩溃
+[PASS][PPG-AN00 API 37] 无网络/沙箱（引擎层）：fetch/XMLHttpRequest/WebSocket/HttpURLConnection/URL/Socket/require/readFile/File/eval 绕行/Function 绕行/java/android/内部 __sl_* 桥访问均抛 SANDBOX_BLOCKED，脚本不崩溃；应用 Manifest 无 INTERNET 权限，源码无 java.net/OkHttp 网络能力
+[screenshot] docs/evidence/app-T83-overlay-denied.png (393268 bytes)
+[PASS][PPG-AN00 API 37] 悬浮窗权限未授权启动脚本：详情页提示“未授予悬浮窗权限，本次运行不显示悬浮控制条”，无悬浮窗窗口且脚本正常执行完成（nodraw=end），权限状态保持未授权
+[settings] list item ScriptLite: (252, 1496, 805, 1572)
+[settings] detail switch bounds=(977, 373, 1152, 541) checked=false
+[settings] confirm: 确定 (653, 2520, 1138, 2674)
+[settings] enabled_accessibility_services='com.scriptlite.app/com.scriptlite.a11y.ScriptAccessibilityService' accessibility_enabled='1'
+[settings] bound: Service[label=ScriptLite, feedbackType[FEEDBACK_GENERIC], capabilities=161, eventTypes=[TYPE_WINDOW_STATE_CHANGED, TYPE_WINDOW_CONTENT_CHANGED], notificationTimeout=100, requestA11yBtn=false]}
+[screenshot] docs/evidence/app-T83-settings-enabled.png (144610 bytes)
+[PASS][PPG-AN00 API 37] 经系统无障碍设置页开启 ScriptLite 服务
+[screenshot] docs/evidence/app-T83-sandbox-exceptions.png (351592 bytes)
+[PASS][PPG-AN00 API 37] 已连接后沙箱/异常：模板名 ../、绝对路径、子目录路径均 INVALID_ARGUMENT；缺失模板 findImage/waitImage 均抛 TEMPLATE_NOT_FOUND；非法找色/click/swipe/sleep 参数 INVALID_ARGUMENT；网络/文件/内部桥拦截持续（SANDBOX_BLOCKED）；screenSize=1264x2800 正常
+[screenshot] docs/evidence/app-T83-stale.png (337578 bytes)
+[PASS][PPG-AN00 API 37] 节点失效（NODE_STALE）：在详情页取得节点句柄后真实切换到系统设置再返回，handle.refresh() 与 handle.click() 均抛 NODE_STALE，脚本正常收尾无崩溃
+[screenshot] docs/evidence/app-T83-runtime-error.png (351808 bytes)
+[PASS][PPG-AN00 API 37] JS 运行时错误：状态展示 ScriptEvaluationException + 文件 t83-runtime-error.js / 行 / 列 / 完整堆栈；日志保留 err-before 并追加 [ERROR] 脚本异常摘要（file/line/column/stack），无应用崩溃
+[screenshot] docs/evidence/app-T83-oom.png (348097 bytes)
+[PASS][PPG-AN00 API 37] 内存上限 OOM：脚本无限分配 1MiB 字符串命中 8MiB 内存上限，状态分类为 ScriptEvaluationException（非 ScriptInternalException/未知错误），日志含 oom-start 与 [ERROR] 异常摘要，应用保持可用
+[stop] api=sleep responseMs=44
+[stop] api=waitColor responseMs=12
+[stop] api=waitMultiColor responseMs=30
+[stop] api=waitImage responseMs=5
+[screenshot] docs/evidence/app-T83-stop-waitImage.png (406266 bytes)
+[stop] api=waitExist responseMs=40
+[stop] api=loop responseMs=4
+[PASS][PPG-AN00 API 37] 中断（stop 打断）：sleep/waitColor/waitMultiColor/waitImage/waitExist/while(true){} 均在点击停止后以 ScriptStoppedException 结束，stop 请求 1 次、响应耗时均 < 2000ms；等待/延时类记录 outcome=stopped：sleep=44ms, waitColor=12ms, waitMultiColor=30ms, waitImage=5ms, waitExist=40ms, loop=4ms
+[screenshot] docs/evidence/app-T83-repeat-stop.png (380646 bytes)
+[PASS][PPG-AN00 API 37] 重复 stop：连续点击停止按钮 2 次，状态显示 stop 请求 2 次、响应耗时 55ms（第 1 次注入命中有效窗口；首次计时不被重置），sleep outcome=stopped 仅 1 条，无重复收尾/崩溃
+[screenshot] docs/evidence/app-T83-stop-after-end.png (264413 bytes)
+[PASS][PPG-AN00 API 37] 脚本结束后的 stop：点击停止被忽略并提示“未在执行（忽略停止请求）”，既有日志保留、无崩溃
+[PASS][PPG-AN00 API 37] stop 后重跑：stop 状态已重置，sleep(250) 正常到点返回 outcome=done（rerunDone=252 ret=undefined），无残留 stopped；OOM/异常后应用仍可正常运行脚本
+[screenshot] docs/evidence/app-T83-overlay-revoked.png (380981 bytes)
+[PASS][PPG-AN00 API 37] 运行中撤销悬浮窗权限：appops deny 后 0.8s 内悬浮窗（原 title=ScriptLiteFloating|运行中|t83-revoke.js）安全移除，脚本仍在运行；使用详情页“停止脚本”正常停止（stop 请求 1 次，ScriptStoppedException；从撤销到完成验证耗时 10.4s，脚本本身 sleep 15000ms），sleep outcome=stopped，无 revoke-end，结束后提示“悬浮窗权限已被撤销，悬浮控制条已隐藏；脚本已结束。”、无残留窗口/崩溃
+[screenshot] docs/evidence/app-T83-a11y-disconnected.png (361635 bytes)
+[PASS][PPG-AN00 API 37] 运行中关闭无障碍服务（真实断开 enabled_accessibility_services='' accessibility_enabled=0）：waitExist 超时返回 null（4002ms）且 connAfter=false；随后 capture/findImage/findColor/findMultiColor/waitColor/waitMultiColor/waitImage/findNodes/exists/waitExist 均抛 NOT_CONNECTED，click 返回 ok=false + NOT_CONNECTED；脚本正常完成、无崩溃
+[screenshot] docs/evidence/app-T83-home-final.png (432708 bytes)
+[PASS][PPG-AN00 API 37] 清理脚本/模板/临时文件并恢复悬浮窗权限(allow)与无障碍初始状态（enabled=0, services=null）：脚本页/模板页恢复空态、无悬浮窗残留
+[PASS][PPG-AN00 API 37] 已安装 APK 版本号为 0.2.0-alpha
+[crash] logcat -b crash 无本应用 FATAL 记录
+RESULT: ALL PASS

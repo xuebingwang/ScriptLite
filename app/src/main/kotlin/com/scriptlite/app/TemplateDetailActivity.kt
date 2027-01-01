@@ -3,8 +3,11 @@ package com.scriptlite.app
 import android.app.Activity
 import android.content.Intent
 import android.graphics.BitmapFactory
+import android.os.Build
 import android.os.Bundle
+import android.util.DisplayMetrics
 import android.view.View
+import android.view.WindowManager
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -29,6 +32,18 @@ class TemplateDetailActivity : Activity() {
             return
         }
         buildUi(file)
+    }
+
+    private fun realScreenSize(): Pair<Int, Int> {
+        val wm = getSystemService(WindowManager::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val bounds = wm.maximumWindowMetrics.bounds
+            return bounds.width() to bounds.height()
+        }
+        val metrics = DisplayMetrics()
+        @Suppress("DEPRECATION")
+        wm.defaultDisplay.getRealMetrics(metrics)
+        return metrics.widthPixels to metrics.heightPixels
     }
 
     private fun buildMessage(message: String) {
@@ -66,6 +81,34 @@ class TemplateDetailActivity : Activity() {
             inJustDecodeBounds = true
             BitmapFactory.decodeFile(file.absolutePath, this)
         }
+        val (screenWidth, screenHeight) = realScreenSize()
+        val templateOversize = bounds.outWidth > screenWidth || bounds.outHeight > screenHeight
+        page.addView(
+            card().apply {
+                addView(sectionTitle("分辨率提示"))
+                addView(View(this@TemplateDetailActivity).apply { layoutParams = LinearLayout.LayoutParams(1, dp(8)) })
+                addView(
+                    bodyText(
+                        "模板尺寸：${bounds.outWidth} × ${bounds.outHeight}；当前设备屏幕：${screenWidth} × ${screenHeight}",
+                        secondary = true,
+                    ),
+                )
+                if (templateOversize) {
+                    addView(
+                        bodyText(
+                            "模板尺寸超过当前设备屏幕，无法匹配；请按当前设备分辨率重新裁剪或导入同分辨率 PNG。",
+                        ),
+                    )
+                } else {
+                    addView(
+                        bodyText(
+                            "MVP 仅保证与当前设备同分辨率截图裁剪/导入的模板匹配；跨分辨率模板不保证命中，请在本机重新裁剪或导入同分辨率 PNG。",
+                            secondary = true,
+                        ),
+                    )
+                }
+            },
+        )
         val options = BitmapFactory.Options().apply {
             inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, PREVIEW_MAX_DIM, PREVIEW_MAX_DIM)
         }
