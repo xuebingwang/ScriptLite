@@ -29,22 +29,20 @@ class PrivacyActivity : Activity() {
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Palette.background)
-            setPadding(dp(20), dp(24), dp(20), dp(24))
+            setPadding(dp(20), dp(18), dp(20), dp(24))
         }
 
-        content.addView(pageTitle(getString(if (firstLaunch) R.string.privacy_title_first_launch else R.string.privacy_title)))
-        content.addView(spacer(8))
         content.addView(
-            bodyText(
-                "请在开始使用前阅读以下说明。ScriptLite 是本地自动化工具，不申请网络权限。",
-                secondary = true,
+            pageHeader(
+                title = getString(if (firstLaunch) R.string.privacy_title_first_launch else R.string.privacy_title),
+                subtitle = "请在开始使用前阅读以下说明。ScriptLite 是本地自动化工具，不申请网络权限。",
             ),
         )
-        content.addView(spacer(16))
+        content.addView(spacer(14))
 
         content.addView(privacyCard("权限用途", PrivacyText.PERMISSION_USAGE))
         content.addView(spacer(12))
-        content.addView(permissionListCard(this))
+        content.addView(permissionListCard())
         content.addView(spacer(12))
         content.addView(privacyCard("数据存储与共享", PrivacyText.DATA_STORAGE))
         content.addView(spacer(12))
@@ -52,20 +50,21 @@ class PrivacyActivity : Activity() {
         content.addView(spacer(12))
         content.addView(
             bodyText(
-                "本页为 T02 隐私说明骨架，后续新增功能涉及权限或数据变化时会同步更新本说明。",
+                "以上说明会随功能与权限变化同步更新；如有调整，将在应用内再次明确提示。",
                 secondary = true,
-            ),
+            ).apply { textSize = 12f },
         )
 
         val scroll = ScrollView(this).apply {
             isFillViewport = true
+            setBackgroundColor(Palette.background)
             addView(content)
         }
 
         val footer = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+            orientation = LinearLayout.VERTICAL
             setBackgroundColor(Palette.surface)
-            setPadding(dp(20), dp(12), dp(20), dp(20))
+            setPadding(dp(20), dp(12), dp(20), dp(18))
         }
 
         if (firstLaunch) {
@@ -81,16 +80,23 @@ class PrivacyActivity : Activity() {
                 )
                 finish()
             }
-            footer.addView(reject, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginEnd = dp(10)
-            })
-            footer.addView(accept, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            footer.addView(buttonRow(reject, accept), LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ))
         } else {
-            footer.addView(horizontalButton("返回", primary = true) { finish() }, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            footer.addView(
+                horizontalButton("返回", primary = true) { finish() },
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ),
+            )
         }
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Palette.background)
             addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
             addView(View(this@PrivacyActivity).apply {
                 setBackgroundColor(Palette.divider)
@@ -109,16 +115,16 @@ class PrivacyActivity : Activity() {
         addView(sectionTitle(title))
         paragraphs.forEach { paragraph ->
             addView(spacer(8))
-            addView(bodyText(paragraph))
+            addView(bodyText(paragraph, secondary = true))
         }
     }
 
-    private fun permissionListCard(activity: Activity): View = activity.card().apply {
-        addView(activity.sectionTitle("权限清单"))
+    private fun permissionListCard(): View = card().apply {
+        addView(cardHeader("权限清单", R.drawable.ic_shield, Tone.INFO))
         addView(spacer(4))
-        addView(activity.permissionRow("悬浮窗", "SYSTEM_ALERT_WINDOW", "已声明：仅用于运行脚本时显示悬浮控制条"))
-        addView(activity.permissionRow("无障碍服务", "BIND_ACCESSIBILITY_SERVICE（系统绑定，不占用 uses-permission）", "已声明：读取界面、执行手势与截图"))
-        addView(activity.permissionRow("网络", "INTERNET", "未声明：应用不具备联网能力"))
+        addView(permissionRow("悬浮窗", "SYSTEM_ALERT_WINDOW", "已声明：仅用于运行脚本时显示悬浮控制条"))
+        addView(permissionRow("无障碍服务", "BIND_ACCESSIBILITY_SERVICE（系统绑定，不占用 uses-permission）", "已声明：读取界面、执行手势与截图"))
+        addView(permissionRow("网络", "INTERNET", "未声明：应用不具备联网能力"))
     }
 }
 
@@ -137,7 +143,7 @@ internal object PrivacyText {
 
     val USER_CONTROL = listOf(
         "你可以随时在系统设置中关闭无障碍服务或悬浮窗权限；关闭后相关自动化与悬浮控制不可用，但不影响查看本地页面。",
-        "你可以在应用内管理并删除自己保存的脚本与模板（脚本/模板管理功能随后续任务开放）。",
+        "你可以在应用内管理并删除自己保存的脚本与模板，也可以清空运行日志或卸载应用。",
         "首次启动需阅读并同意本说明；之后可在“关于”页随时重新查看。",
     )
 }

@@ -134,10 +134,14 @@ class ScriptDetailActivity : Activity() {
                 isFillViewport = true
                 setBackgroundColor(Palette.background)
                 addView(
-                    verticalPage().apply {
-                        addView(pageTitle("脚本详情"))
-                        addView(emptyCard(title = "无法打开脚本", detail = message))
-                    },
+                    verticalPage(
+                        pageHeader(
+                            title = "脚本详情",
+                            onBack = { finish() },
+                            backContentDescription = "返回按钮",
+                        ),
+                        emptyCard(title = "无法打开脚本", detail = message),
+                    ),
                 )
             },
         )
@@ -146,27 +150,75 @@ class ScriptDetailActivity : Activity() {
     private fun buildUi(file: File) {
         val page = verticalPage()
 
-        page.addView(pageTitle(file.name))
+        page.addView(
+            pageHeader(
+                title = file.name,
+                onBack = { finish() },
+                backId = R.id.script_detail_back,
+                backContentDescription = "返回按钮",
+            ),
+        )
+
+        page.addView(vSpace(12))
+
+        if (!ScreenshotCapability.isSupported()) {
+            page.addView(
+                noticeBanner("提示：${ScreenshotCapability.unsupportedMessage()}", Tone.WARNING).apply {
+                    id = R.id.screenshot_availability_notice
+                    contentDescription = "截图能力提示"
+                    setTextColor(Palette.warning)
+                },
+            )
+            page.addView(vSpace(12))
+        }
+
+        val editButton = compactButton("编辑脚本", ButtonStyle.SECONDARY) {
+            startActivity(
+                Intent(this@ScriptDetailActivity, ScriptEditorActivity::class.java)
+                    .putExtra(ScriptEditorActivity.EXTRA_PATH, file.absolutePath),
+            )
+        }.apply {
+            id = R.id.script_detail_edit
+            contentDescription = "编辑脚本按钮"
+        }
 
         page.addView(
             card().apply {
-                addView(sectionTitle("文件信息"))
+                addView(cardHeader("文件信息", R.drawable.ic_script_file, Tone.INFO, trailing = editButton))
                 addView(View(this@ScriptDetailActivity).apply { layoutParams = LinearLayout.LayoutParams(1, dp(8)) })
-                pathText = bodyText("", secondary = true).also { addView(it) }
-                sizeText = bodyText("", secondary = true).also { addView(it) }
-                timeText = bodyText("", secondary = true).also { addView(it) }
+                pathText = bodyText("", secondary = true).apply { textSize = 12f }.also { addView(it) }
+                sizeText = bodyText("", secondary = true).apply {
+                    textSize = 13f
+                    setPadding(0, dp(4), 0, 0)
+                }.also { addView(it) }
+                timeText = bodyText("", secondary = true).apply {
+                    textSize = 13f
+                    setPadding(0, dp(2), 0, 0)
+                }.also { addView(it) }
                 refreshFileInfo(file)
             },
         )
+        page.addView(vSpace(12))
 
         // T70/T71：运行控制与悬浮窗权限引导（详情页与首页使用同一权限状态与系统授权入口）
         page.addView(
             card().apply {
-                addView(sectionTitle("运行控制"))
-                addView(View(this@ScriptDetailActivity).apply { layoutParams = LinearLayout.LayoutParams(1, dp(6)) })
+                addView(cardHeader("运行控制", R.drawable.ic_overlay, Tone.INFO))
+                addView(View(this@ScriptDetailActivity).apply { layoutParams = LinearLayout.LayoutParams(1, dp(10)) })
+                statusText = bodyText("状态：尚未执行", secondary = true).apply {
+                    id = R.id.script_detail_status
+                    contentDescription = "脚本执行状态"
+                    textSize = 14f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(Palette.textPrimary)
+                    setPadding(dp(10), dp(8), dp(10), dp(8))
+                    background = roundedBackground(Palette.surfaceAlt, 10, Palette.divider, 1)
+                }.also { addView(it) }
+                addView(View(this@ScriptDetailActivity).apply { layoutParams = LinearLayout.LayoutParams(1, dp(8)) })
                 overlayStatusText = bodyText("", secondary = true).apply {
                     id = R.id.script_detail_overlay_status
                     contentDescription = "悬浮窗权限状态"
+                    textSize = 13f
                 }.also { addView(it) }
                 addView(View(this@ScriptDetailActivity).apply { layoutParams = LinearLayout.LayoutParams(1, dp(8)) })
                 overlayPermissionButton = horizontalButton("去开启悬浮窗权限", primary = false) {
@@ -182,91 +234,95 @@ class ScriptDetailActivity : Activity() {
                 refreshOverlayPermissionUi()
             },
         )
-
-        if (!ScreenshotCapability.isSupported()) {
-            page.addView(
-                bodyText("提示：${ScreenshotCapability.unsupportedMessage()}", secondary = true).apply {
-                    id = R.id.screenshot_availability_notice
-                    contentDescription = "截图能力提示"
-                    setTextColor(Palette.warning)
-                },
-            )
-        }
+        page.addView(vSpace(12))
 
         page.addView(
             card().apply {
-                addView(sectionTitle("内容预览"))
+                addView(cardHeader("内容预览", R.drawable.ic_script_file, Tone.INFO))
                 addView(View(this@ScriptDetailActivity).apply { layoutParams = LinearLayout.LayoutParams(1, dp(8)) })
-                previewText = bodyText("", secondary = true).apply { typeface = Typeface.MONOSPACE }.also { addView(it) }
+                previewText = bodyText("", secondary = true).apply {
+                    typeface = Typeface.MONOSPACE
+                    textSize = 13f
+                }.also { addView(it) }
                 refreshPreview(file)
             },
         )
+        page.addView(vSpace(12))
 
-        statusText = bodyText("状态：尚未执行", secondary = true).apply {
-            id = R.id.script_detail_status
-            contentDescription = "脚本执行状态"
-        }
-        page.addView(statusText)
+        page.addView(
+            card().apply {
+                val logHeader = LinearLayout(this@ScriptDetailActivity).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = android.view.Gravity.CENTER_VERTICAL
+                }
+                logHeader.addView(
+                    sectionTitle("运行日志").apply {
+                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    },
+                )
+                clearLogButton = compactButton("清空日志", ButtonStyle.SUBTLE) { clearLogs() }.apply {
+                    id = R.id.script_detail_log_clear
+                    contentDescription = "清空日志按钮"
+                }
+                logHeader.addView(clearLogButton)
+                addView(logHeader)
+                addView(View(this@ScriptDetailActivity).apply { layoutParams = LinearLayout.LayoutParams(1, dp(10)) })
+                logText = bodyText("日志：-", secondary = true).apply {
+                    id = R.id.script_detail_log
+                    contentDescription = "脚本执行日志"
+                    typeface = Typeface.MONOSPACE
+                    textSize = 13f
+                    setTextColor(Palette.codeText)
+                    // T54/T55：固定高度可滚动日志面板，大日志文本仍完整保留在节点中，
+                    // 由 ScriptLogBuffer 做上限保护。
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        dp(220),
+                    )
+                    movementMethod = ScrollingMovementMethod()
+                    setPadding(dp(12), dp(10), dp(12), dp(10))
+                    background = roundedBackground(Palette.codeBackground, 12)
+                    isVerticalScrollBarEnabled = true
+                }
+                addView(logText)
+            },
+        )
 
-        logText = bodyText("日志：-", secondary = true).apply {
-            id = R.id.script_detail_log
-            contentDescription = "脚本执行日志"
-            typeface = Typeface.MONOSPACE
-            // T54/T55：固定高度可滚动日志面板，实时追加不会挤压下方执行/停止按钮；
-            // 大日志文本仍完整保留在节点中，由 ScriptLogBuffer 做上限保护。
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(240),
-            )
-            movementMethod = ScrollingMovementMethod()
-            setPadding(dp(8), dp(6), dp(8), dp(6))
-            setBackgroundColor(Palette.background)
-        }
-        page.addView(logText)
-
-        clearLogButton = horizontalButton("清空日志", primary = false) { clearLogs() }.apply {
-            id = R.id.script_detail_log_clear
-            contentDescription = "清空日志按钮"
-        }
-        page.addView(clearLogButton)
-
-        runButton = horizontalButton("执行脚本", primary = true) { runScript(file) }.apply {
+        runButton = styledButton("执行脚本", ButtonStyle.PRIMARY) { runScript(file) }.apply {
             id = R.id.script_detail_run
             contentDescription = "执行脚本按钮"
         }
-        page.addView(runButton)
-        stopButton = horizontalButton("停止脚本", primary = false) { requestStop() }.apply {
+        stopButton = styledButton("停止脚本", ButtonStyle.DANGER) { requestStop() }.apply {
             id = R.id.script_detail_stop
             contentDescription = "停止脚本按钮"
             // T54：始终可点击，便于重复 stop 与脚本结束后的 stop 请求可观测（未执行时忽略）。
             alpha = 0.5f
         }
-        page.addView(stopButton)
-        page.addView(
-            horizontalButton("编辑脚本", primary = false) {
-                startActivity(
-                    Intent(this@ScriptDetailActivity, ScriptEditorActivity::class.java)
-                        .putExtra(ScriptEditorActivity.EXTRA_PATH, file.absolutePath),
-                )
-            }.apply {
-                id = R.id.script_detail_edit
-                contentDescription = "编辑脚本按钮"
-            },
-        )
-        page.addView(
-            horizontalButton("返回", primary = false) { finish() }.apply {
-                id = R.id.script_detail_back
-                contentDescription = "返回按钮"
-            },
-        )
+        val bottomBar = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Palette.surface)
+            setPadding(dp(20), dp(10), dp(20), dp(14))
+            addView(buttonRow(runButton, stopButton))
+        }
 
-        setContentView(
-            ScrollView(this).apply {
-                isFillViewport = true
-                setBackgroundColor(Palette.background)
-                addView(page)
-            },
-        )
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Palette.background)
+            addView(
+                ScrollView(this@ScriptDetailActivity).apply {
+                    isFillViewport = true
+                    setBackgroundColor(Palette.background)
+                    addView(page)
+                },
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f),
+            )
+            addView(View(this@ScriptDetailActivity).apply {
+                setBackgroundColor(Palette.divider)
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1))
+            })
+            addView(bottomBar)
+        }
+        setContentView(root)
     }
 
     /** T61：从编辑器返回后刷新文件信息与内容预览，保持详情与磁盘一致。 */

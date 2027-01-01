@@ -3,6 +3,7 @@ package com.scriptlite.app
 import android.app.Activity
 import android.content.Intent
 import android.graphics.BitmapFactory
+import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
 import android.util.DisplayMetrics
@@ -52,11 +53,14 @@ class TemplateDetailActivity : Activity() {
                 isFillViewport = true
                 setBackgroundColor(Palette.background)
                 addView(
-                    verticalPage().apply {
-                        addView(pageTitle("模板详情"))
-                        addView(emptyCard(title = "无法打开模板", detail = message))
-                        addView(horizontalButton("返回", primary = false) { finish() })
-                    },
+                    verticalPage(
+                        pageHeader(
+                            title = "模板详情",
+                            onBack = { finish() },
+                            backContentDescription = "返回按钮",
+                        ),
+                        emptyCard(title = "无法打开模板", detail = message),
+                    ),
                 )
             },
         )
@@ -65,50 +69,19 @@ class TemplateDetailActivity : Activity() {
     private fun buildUi(file: File) {
         val page = verticalPage()
 
-        page.addView(pageTitle(file.name))
-
         page.addView(
-            card().apply {
-                addView(sectionTitle("文件信息"))
-                addView(View(this@TemplateDetailActivity).apply { layoutParams = LinearLayout.LayoutParams(1, dp(8)) })
-                addView(bodyText("路径：${file.absolutePath}", secondary = true))
-                addView(bodyText("大小：${LocalLibrary.formatSize(file.length())}", secondary = true))
-                addView(bodyText("修改时间：${LocalLibrary.formatTime(file.lastModified())}", secondary = true))
-            },
+            pageHeader(
+                title = file.name,
+                onBack = { finish() },
+                backContentDescription = "返回按钮",
+            ),
         )
+        page.addView(vSpace(12))
 
         val bounds = BitmapFactory.Options().apply {
             inJustDecodeBounds = true
             BitmapFactory.decodeFile(file.absolutePath, this)
         }
-        val (screenWidth, screenHeight) = realScreenSize()
-        val templateOversize = bounds.outWidth > screenWidth || bounds.outHeight > screenHeight
-        page.addView(
-            card().apply {
-                addView(sectionTitle("分辨率提示"))
-                addView(View(this@TemplateDetailActivity).apply { layoutParams = LinearLayout.LayoutParams(1, dp(8)) })
-                addView(
-                    bodyText(
-                        "模板尺寸：${bounds.outWidth} × ${bounds.outHeight}；当前设备屏幕：${screenWidth} × ${screenHeight}",
-                        secondary = true,
-                    ),
-                )
-                if (templateOversize) {
-                    addView(
-                        bodyText(
-                            "模板尺寸超过当前设备屏幕，无法匹配；请按当前设备分辨率重新裁剪或导入同分辨率 PNG。",
-                        ),
-                    )
-                } else {
-                    addView(
-                        bodyText(
-                            "MVP 仅保证与当前设备同分辨率截图裁剪/导入的模板匹配；跨分辨率模板不保证命中，请在本机重新裁剪或导入同分辨率 PNG。",
-                            secondary = true,
-                        ),
-                    )
-                }
-            },
-        )
         val options = BitmapFactory.Options().apply {
             inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, PREVIEW_MAX_DIM, PREVIEW_MAX_DIM)
         }
@@ -119,14 +92,21 @@ class TemplateDetailActivity : Activity() {
                 addView(sectionTitle("预览"))
                 addView(View(this@TemplateDetailActivity).apply { layoutParams = LinearLayout.LayoutParams(1, dp(8)) })
                 if (bitmap != null) {
-                    addView(bodyText("${bitmap.width} × ${bitmap.height}", secondary = true))
+                    addView(
+                        bodyText("${bitmap.width} × ${bitmap.height}", secondary = true).apply {
+                            textSize = 12f
+                        },
+                    )
                     addView(
                         ImageView(this@TemplateDetailActivity).apply {
                             layoutParams = LinearLayout.LayoutParams(
                                 LinearLayout.LayoutParams.MATCH_PARENT,
-                                dp(320),
-                            )
+                                dp(300),
+                            ).apply { topMargin = dp(8) }
                             scaleType = ImageView.ScaleType.FIT_CENTER
+                            setPadding(dp(10), dp(10), dp(10), dp(10))
+                            background = CheckerboardDrawable(resources.displayMetrics.density)
+                            clipRounded(this, 12)
                             setImageBitmap(bitmap)
                         },
                     )
@@ -135,24 +115,99 @@ class TemplateDetailActivity : Activity() {
                 }
             },
         )
+        page.addView(vSpace(12))
+
+        val (screenWidth, screenHeight) = realScreenSize()
+        val templateOversize = bounds.outWidth > screenWidth || bounds.outHeight > screenHeight
+        page.addView(
+            card().apply {
+                addView(sectionTitle("分辨率提示"))
+                addView(View(this@TemplateDetailActivity).apply { layoutParams = LinearLayout.LayoutParams(1, dp(8)) })
+                addView(
+                    bodyText(
+                        "模板尺寸：${bounds.outWidth} × ${bounds.outHeight}；当前设备屏幕：${screenWidth} × ${screenHeight}",
+                        secondary = true,
+                    ).apply {
+                        textSize = 13f
+                        setPadding(dp(10), dp(8), dp(10), dp(8))
+                        background = roundedBackground(Palette.surfaceAlt, 10, Palette.divider, 1)
+                    },
+                )
+                if (templateOversize) {
+                    addView(View(this@TemplateDetailActivity).apply { layoutParams = LinearLayout.LayoutParams(1, dp(8)) })
+                    addView(
+                        bodyText(
+                            "模板尺寸超过当前设备屏幕，无法匹配；请按当前设备分辨率重新裁剪或导入同分辨率 PNG。",
+                        ).apply {
+                            textSize = 13f
+                            setTextColor(Palette.warning)
+                            setPadding(dp(10), dp(8), dp(10), dp(8))
+                            background = roundedBackground(Palette.warningSoft, 10, Palette.warningBorder, 1)
+                        },
+                    )
+                } else {
+                    addView(View(this@TemplateDetailActivity).apply { layoutParams = LinearLayout.LayoutParams(1, dp(6)) })
+                    addView(
+                        bodyText(
+                            "MVP 仅保证与当前设备同分辨率截图裁剪/导入的模板匹配；跨分辨率模板不保证命中，请在本机重新裁剪或导入同分辨率 PNG。",
+                            secondary = true,
+                        ).apply { textSize = 13f },
+                    )
+                }
+            },
+        )
+        page.addView(vSpace(12))
 
         page.addView(
-            horizontalButton("裁剪模板", primary = true) {
-                startActivity(
-                    Intent(this, TemplateCropActivity::class.java)
-                        .putExtra(TemplateCropActivity.EXTRA_PATH, file.absolutePath),
-                )
+            card().apply {
+                addView(sectionTitle("文件信息"))
+                addView(View(this@TemplateDetailActivity).apply { layoutParams = LinearLayout.LayoutParams(1, dp(8)) })
+                addView(bodyText("路径：${file.absolutePath}", secondary = true).apply { textSize = 12f })
+                addView(bodyText("大小：${LocalLibrary.formatSize(file.length())}", secondary = true).apply {
+                    textSize = 13f
+                    setPadding(0, dp(4), 0, 0)
+                })
+                addView(bodyText("修改时间：${LocalLibrary.formatTime(file.lastModified())}", secondary = true).apply {
+                    textSize = 13f
+                    setPadding(0, dp(4), 0, 0)
+                })
             },
         )
-        page.addView(horizontalButton("返回", primary = false) { finish() })
 
-        setContentView(
-            ScrollView(this).apply {
-                isFillViewport = true
-                setBackgroundColor(Palette.background)
-                addView(page)
-            },
-        )
+        val cropButton = styledButton("裁剪模板", ButtonStyle.PRIMARY) {
+            startActivity(
+                Intent(this, TemplateCropActivity::class.java)
+                    .putExtra(TemplateCropActivity.EXTRA_PATH, file.absolutePath),
+            )
+        }
+        val bottomBar = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Palette.surface)
+            setPadding(dp(20), dp(10), dp(20), dp(14))
+            addView(cropButton, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ))
+        }
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Palette.background)
+            addView(
+                ScrollView(this@TemplateDetailActivity).apply {
+                    isFillViewport = true
+                    setBackgroundColor(Palette.background)
+                    addView(page)
+                },
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f),
+            )
+            addView(View(this@TemplateDetailActivity).apply {
+                setBackgroundColor(Palette.divider)
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1))
+            })
+            addView(bottomBar)
+        }
+        setContentView(root)
     }
 
     private fun sampleSize(width: Int, height: Int, reqWidth: Int, reqHeight: Int): Int {

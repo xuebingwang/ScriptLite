@@ -3,11 +3,13 @@ package com.scriptlite.app
 import android.app.Activity
 import android.app.Fragment
 import android.content.Intent
+import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -28,10 +30,18 @@ class MainActivity : Activity() {
 
         /** 底部四页导航标签（阶段 B 自检页仅核对导航未被改动）。 */
         val TAB_LABELS = listOf("首页", "脚本", "模板", "关于")
+        private val TAB_ICONS = listOf(
+            R.drawable.ic_nav_home,
+            R.drawable.ic_nav_script,
+            R.drawable.ic_nav_template,
+            R.drawable.ic_nav_about,
+        )
     }
 
     private var currentTab = TAB_HOME
     private lateinit var tabViews: List<TextView>
+    private lateinit var tabIcons: MutableList<ImageView>
+    private lateinit var tabItems: MutableList<LinearLayout>
     private lateinit var contentContainer: FrameLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -58,23 +68,50 @@ class MainActivity : Activity() {
         val bottomBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(Palette.surface)
+            setPadding(dp(6), dp(6), dp(6), dp(6))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(58),
+                dp(68),
             )
         }
+        tabIcons = ArrayList()
+        tabItems = ArrayList()
         tabViews = TAB_LABELS.mapIndexed { index, label ->
-            TextView(this).apply {
+            val icon = ImageView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(24), dp(24))
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+                setImageResource(TAB_ICONS[index])
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            val text = TextView(this).apply {
                 text = label
-                textSize = 15f
+                textSize = 12f
+                gravity = Gravity.CENTER
+                setPadding(0, dp(2), 0, 0)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { switchTab(index) }
+            }
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
                 isClickable = true
                 isFocusable = true
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
                 setOnClickListener { switchTab(index) }
+                addView(icon)
+                addView(text)
             }
+            bottomBar.addView(
+                item,
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                    marginStart = dp(3)
+                    marginEnd = dp(3)
+                },
+            )
+            tabIcons.add(icon)
+            tabItems.add(item)
+            text
         }
-        tabViews.forEach { bottomBar.addView(it) }
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -121,10 +158,18 @@ class MainActivity : Activity() {
     private fun updateTabStyles() {
         tabViews.forEachIndexed { index, view ->
             val selected = index == currentTab
-            view.setTextColor(if (selected) Palette.accent else Palette.textSecondary)
-            view.setBackgroundColor(if (selected) Palette.accentSoft else Palette.surface)
+            val color = if (selected) Palette.accent else Palette.textSecondary
+            view.setTextColor(color)
             view.typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
             view.isSelected = selected
+            tabIcons[index].setColorFilter(color)
+            tabItems[index].background = rippleDrawable(
+                roundedBackground(
+                    if (selected) Palette.accentSoft else Color.TRANSPARENT,
+                    14,
+                ),
+                Color.argb(24, 47, 111, 237),
+            )
         }
     }
 

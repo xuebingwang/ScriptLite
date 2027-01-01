@@ -13,6 +13,7 @@ import android.graphics.RectF
 import android.os.Bundle
 import android.view.MotionEvent
 import android.view.View
+import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -70,11 +71,14 @@ class TemplateCropActivity : Activity() {
                 isFillViewport = true
                 setBackgroundColor(Palette.background)
                 addView(
-                    verticalPage().apply {
-                        addView(pageTitle("裁剪模板"))
-                        addView(emptyCard(title = "无法裁剪", detail = message))
-                        addView(horizontalButton("返回", primary = false) { finish() })
-                    },
+                    verticalPage(
+                        pageHeader(
+                            title = "裁剪模板",
+                            onBack = { finish() },
+                            backContentDescription = "返回按钮",
+                        ),
+                        emptyCard(title = "无法裁剪", detail = message),
+                    ),
                 )
             },
         )
@@ -82,22 +86,55 @@ class TemplateCropActivity : Activity() {
 
     private fun buildUi(file: File, bitmap: Bitmap) {
         val page = verticalPage()
-        page.addView(pageTitle("裁剪模板"))
-        page.addView(bodyText("源模板：${file.name} · ${bitmap.width} × ${bitmap.height}", secondary = true))
-        page.addView(bodyText("在图片上按住并拖动选择单个矩形区域，然后点击“保存裁剪”。", secondary = true))
+        page.addView(
+            pageHeader(
+                title = "裁剪模板",
+                onBack = { finish() },
+                backContentDescription = "返回按钮",
+            ),
+        )
+        page.addView(
+            bodyText(
+                "在图片上按住并拖动选择单个矩形区域，然后点击“保存裁剪”。",
+                secondary = true,
+            ),
+        )
+        page.addView(vSpace(12))
+
+        page.addView(
+            card().apply {
+                addView(sectionTitle("源模板"))
+                addView(View(this@TemplateCropActivity).apply { layoutParams = android.widget.LinearLayout.LayoutParams(1, dp(8)) })
+                addView(
+                    bodyText("源模板：${file.name} · ${bitmap.width} × ${bitmap.height}", secondary = true).apply {
+                        textSize = 13f
+                        setPadding(dp(10), dp(8), dp(10), dp(8))
+                        background = roundedBackground(Palette.surfaceAlt, 10, Palette.divider, 1)
+                    },
+                )
+            },
+        )
+        page.addView(vSpace(12))
 
         val view = CropView(this).apply {
             layoutParams = android.widget.LinearLayout.LayoutParams(
                 android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(420),
+                dp(400),
             )
             contentDescription = "裁剪选区预览"
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+            clipRounded(this, 14)
             setBitmap(bitmap)
         }
         cropView = view
+        page.addView(view)
+        page.addView(vSpace(10))
 
-        val status = bodyText("选区：（未选择）", secondary = true)
+        val status = bodyText("选区：（未选择）", secondary = true).apply {
+            textSize = 13f
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = roundedBackground(Palette.surfaceAlt, 10, Palette.divider, 1)
+        }
         statusText = status
         view.onSelectionChanged = { rect ->
             status.text = if (rect == null) {
@@ -106,21 +143,35 @@ class TemplateCropActivity : Activity() {
                 "选区：(${rect.left}, ${rect.top}) ${rect.width()} × ${rect.height()}"
             }
         }
-
-        page.addView(view)
         page.addView(status)
-        page.addView(
-            horizontalButton("保存裁剪", primary = true) { saveCrop() },
-        )
-        page.addView(horizontalButton("返回", primary = false) { finish() })
 
-        setContentView(
-            ScrollView(this).apply {
-                isFillViewport = true
-                setBackgroundColor(Palette.background)
-                addView(page)
-            },
-        )
+        val saveButton = styledButton("保存裁剪", ButtonStyle.PRIMARY) { saveCrop() }
+        val backButton = styledButton("返回", ButtonStyle.SECONDARY) { finish() }
+        val bottomBar = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Palette.surface)
+            setPadding(dp(20), dp(10), dp(20), dp(14))
+            addView(buttonRow(backButton, saveButton))
+        }
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Palette.background)
+            addView(
+                ScrollView(this@TemplateCropActivity).apply {
+                    isFillViewport = true
+                    setBackgroundColor(Palette.background)
+                    addView(page)
+                },
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f),
+            )
+            addView(View(this@TemplateCropActivity).apply {
+                setBackgroundColor(Palette.divider)
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1))
+            })
+            addView(bottomBar)
+        }
+        setContentView(root)
     }
 
     private fun saveCrop() {

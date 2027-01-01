@@ -16,6 +16,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.scriptlite.editor.EditorAssets
@@ -107,9 +108,29 @@ class ScriptEditorActivity : Activity() {
             setBackgroundColor(Palette.background)
         }
 
-        root.addView(pageTitle("脚本编辑器"))
-        root.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(1, dp(6)) })
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(
+            backButton(
+                onClick = { handleBack() },
+                id = R.id.script_editor_back,
+                contentDescription = "返回按钮",
+            ),
+        )
+        header.addView(
+            pageTitle("脚本编辑器").apply {
+                textSize = 22f
+                setPadding(dp(10), 0, 0, 0)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            },
+        )
+        root.addView(header)
+        root.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(1, dp(8)) })
 
+        root.addView(bodyText("脚本名称", secondary = true).apply { textSize = 12f })
+        root.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(1, dp(4)) })
         nameInput = EditText(this).apply {
             id = R.id.script_editor_name
             contentDescription = "脚本名称输入框"
@@ -119,8 +140,8 @@ class ScriptEditorActivity : Activity() {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             setTextColor(Palette.textPrimary)
             setHintTextColor(Palette.textSecondary)
-            setBackgroundColor(Color.WHITE)
-            setPadding(dp(10), dp(8), dp(10), dp(8))
+            background = inputBackground()
+            setPadding(dp(12), dp(10), dp(12), dp(10))
         }
         root.addView(
             nameInput,
@@ -135,16 +156,23 @@ class ScriptEditorActivity : Activity() {
             contentDescription = "编辑器状态"
             textSize = 12f
             setTextColor(Palette.textPrimary)
-            setPadding(0, dp(6), 0, dp(4))
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            background = roundedBackground(Palette.surfaceAlt, 10, Palette.divider, 1)
         }
-        root.addView(statusText)
+        root.addView(
+            statusText,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(8) },
+        )
 
         val row1 = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
-            )
+            ).apply { topMargin = dp(10) }
         }
         row1.addView(
             actionButton("新建脚本", R.id.script_editor_new, "新建脚本按钮", primary = false) {
@@ -185,22 +213,29 @@ class ScriptEditorActivity : Activity() {
             },
             weightedButtonParams(6),
         )
-        row2.addView(
-            actionButton("返回", R.id.script_editor_back, "返回按钮", primary = false) {
-                handleBack()
-            },
-            weightedButtonParams(6),
-        )
         root.addView(row2)
-        root.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(1, dp(8)) })
+        root.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(1, dp(10)) })
 
         webView = WebView(this).apply {
             id = R.id.script_editor_webview
             contentDescription = "WebView 脚本编辑器"
             setBackgroundColor(Color.WHITE)
         }
+        val editorContainer = FrameLayout(this).apply {
+            setBackgroundColor(Color.WHITE)
+            background = roundedBackground(Palette.surface, 12, Palette.divider, 1)
+            setPadding(dp(1), dp(1), dp(1), dp(1))
+            clipRounded(this, 12)
+            addView(
+                webView,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                ),
+            )
+        }
         root.addView(
-            webView,
+            editorContainer,
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 0,
@@ -216,12 +251,13 @@ class ScriptEditorActivity : Activity() {
         description: String,
         primary: Boolean,
         onClick: () -> Unit,
-    ): TextView = horizontalButton(label, primary = primary, onClick = onClick).apply {
+    ): TextView = styledButton(label, if (primary) ButtonStyle.PRIMARY else ButtonStyle.SECONDARY, onClick).apply {
         this.id = id
         contentDescription = description
         textSize = 14f
         gravity = Gravity.CENTER
-        setPadding(dp(6), dp(10), dp(6), dp(10))
+        minHeight = dp(44)
+        setPadding(dp(4), dp(8), dp(4), dp(8))
     }
 
     private fun weightedButtonParams(startMarginDp: Int): LinearLayout.LayoutParams =

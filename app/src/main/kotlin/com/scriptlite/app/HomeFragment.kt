@@ -5,10 +5,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
-import com.scriptlite.a11y.AccessibilityGuideState
 import com.scriptlite.a11y.AccessibilityServiceStatus
 import com.scriptlite.a11y.AccessibilityStatusEvent
 import com.scriptlite.a11y.AccessibilityStatusMonitor
@@ -20,8 +17,10 @@ class HomeFragment : Fragment() {
 
     private var accessibilityStatusView: TextView? = null
     private var accessibilityActionButton: TextView? = null
+    private var accessibilityStatusPill: TextView? = null
     private var overlayStatusView: TextView? = null
     private var overlayPermissionButton: TextView? = null
+    private var overlayStatusPill: TextView? = null
 
     private val statusListener: (AccessibilityStatusEvent) -> Unit = {
         view?.post { refreshAccessibilityStatus() }
@@ -35,33 +34,42 @@ class HomeFragment : Fragment() {
         val context = activity ?: error("Fragment is not attached")
         val page = context.verticalPage()
 
-        page.addView(context.pageTitle("ScriptLite"))
         page.addView(
-            context.bodyText(
-                "本地自动化脚本工具 · 无网络权限 · 数据仅保存在本机",
-                secondary = true,
+            context.pageHeader(
+                title = "ScriptLite",
+                subtitle = "本地自动化脚本工具 · 无网络权限 · 数据仅保存在本机",
             ),
         )
+        page.addView(context.vSpace(14))
 
         if (!ScreenshotCapability.isSupported()) {
             page.addView(
-                context.bodyText("提示：${ScreenshotCapability.unsupportedMessage()}", secondary = true).apply {
+                context.noticeBanner("提示：${ScreenshotCapability.unsupportedMessage()}", Tone.WARNING).apply {
                     id = R.id.screenshot_availability_notice
                     contentDescription = "截图能力提示"
                     setTextColor(Palette.warning)
                 },
             )
+            page.addView(context.vSpace(12))
         }
 
         // T70：悬浮窗权限引导（未授权明确提示，点击跳转系统授权页；返回后 onResume 刷新状态）
         page.addView(context.card().apply {
-            addView(context.sectionTitle("悬浮窗与运行控制"))
-            addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(1, context.dp(6)) })
+            overlayStatusPill = context.statusPill("未授权", Tone.WARNING)
+            addView(
+                context.cardHeader(
+                    title = "悬浮窗与运行控制",
+                    iconRes = R.drawable.ic_overlay,
+                    tone = Tone.INFO,
+                    trailing = overlayStatusPill,
+                ),
+            )
+            addView(View(context).apply { layoutParams = android.widget.LinearLayout.LayoutParams(1, context.dp(10)) })
             overlayStatusView = context.bodyText("", secondary = true).apply {
                 id = R.id.home_overlay_status
                 contentDescription = "悬浮窗权限状态"
             }.also { addView(it) }
-            addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(1, context.dp(10)) })
+            addView(View(context).apply { layoutParams = android.widget.LinearLayout.LayoutParams(1, context.dp(12)) })
             overlayPermissionButton = context.horizontalButton("去开启悬浮窗权限", primary = false) {
                 if (!OverlayPermission.openSettings(context)) {
                     refreshOverlayStatus("无法打开悬浮窗权限设置，请手动在系统设置中授权")
@@ -74,18 +82,27 @@ class HomeFragment : Fragment() {
             }.also { addView(it) }
             refreshOverlayStatus()
         })
+        page.addView(context.vSpace(12))
 
         page.addView(context.card().apply {
-            addView(context.sectionTitle("无障碍服务"))
-            addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(1, context.dp(6)) })
+            accessibilityStatusPill = context.statusPill("未开启", Tone.WARNING)
+            addView(
+                context.cardHeader(
+                    title = "无障碍服务",
+                    iconRes = R.drawable.ic_accessibility,
+                    tone = Tone.INFO,
+                    trailing = accessibilityStatusPill,
+                ),
+            )
+            addView(View(context).apply { layoutParams = android.widget.LinearLayout.LayoutParams(1, context.dp(10)) })
             accessibilityStatusView = context.bodyText("", secondary = true).also { addView(it) }
-            addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(1, context.dp(10)) })
-            accessibilityActionButton = context.horizontalButton("去开启无障碍设置", primary = false) {
+            addView(View(context).apply { layoutParams = android.widget.LinearLayout.LayoutParams(1, context.dp(12)) })
+            accessibilityActionButton = context.horizontalButton("去开启无障碍设置", primary = true) {
                 AccessibilityStatusMonitor.openAccessibilitySettings(context)
             }.also { addView(it) }
         })
 
-        return ScrollView(context).apply {
+        return android.widget.ScrollView(context).apply {
             isFillViewport = true
             setBackgroundColor(Palette.background)
             addView(page)
@@ -104,8 +121,18 @@ class HomeFragment : Fragment() {
         val context = activity ?: return
         val granted = OverlayPermission.canDrawOverlays(context)
         overlayPermissionButton?.text = if (granted) "打开悬浮窗权限设置" else "去开启悬浮窗权限"
+        overlayPermissionButton?.let {
+            context.applyButtonStyle(it, if (granted) ButtonStyle.SECONDARY else ButtonStyle.PRIMARY)
+        }
+        overlayStatusPill?.let {
+            context.applyPillStyle(
+                it,
+                if (granted) "已授权" else "未授权",
+                if (granted) Tone.SUCCESS else Tone.WARNING,
+            )
+        }
         view.text = OverlayPermission.statusText(context) + if (extraNotice != null) "\n$extraNotice" else ""
-        view.setTextColor(if (granted) Palette.accent else Palette.warning)
+        view.setTextColor(if (extraNotice != null) Palette.warning else Palette.textSecondary)
     }
 
     override fun onPause() {
@@ -132,6 +159,25 @@ class HomeFragment : Fragment() {
             lines += "连接已恢复（reconnectCount=${recovery.reconnectCount}）"
         }
         view.text = lines.joinToString("\n")
+        view.setTextColor(
+            if (snap.status == AccessibilityServiceStatus.CONNECTED) Palette.textSecondary else Palette.warning,
+        )
+        accessibilityStatusPill?.let {
+            when (snap.status) {
+                AccessibilityServiceStatus.CONNECTED ->
+                    context.applyPillStyle(it, "已开启", Tone.SUCCESS)
+                AccessibilityServiceStatus.CONFIG_INVALID ->
+                    context.applyPillStyle(it, "配置不完整", Tone.WARNING)
+                AccessibilityServiceStatus.DISCONNECTED ->
+                    context.applyPillStyle(it, "未开启", Tone.WARNING)
+            }
+        }
         accessibilityActionButton?.text = guide.actionLabel
+        accessibilityActionButton?.let {
+            context.applyButtonStyle(
+                it,
+                if (snap.status == AccessibilityServiceStatus.CONNECTED) ButtonStyle.SECONDARY else ButtonStyle.PRIMARY,
+            )
+        }
     }
 }
